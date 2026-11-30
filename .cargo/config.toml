@@ -1,4 +1,5 @@
 # Windows: a single portable exe. The VC runtime is linked statically; the UCRT ships with Windows 10+.
-# cargo-xwin's lld-link needs ucrt.lib named explicitly next to tauri-build's static vcruntime setup.
+# cargo-xwin's lld-link also needs ucrt.lib named explicitly; scripts/build-windows.sh adds it,
+# because MSVC's link.exe rejects it (LNK2005: wcslen already defined).
 [target.x86_64-pc-windows-msvc]
-rustflags = ["-C", "target-feature=+crt-static", "-C", "link-arg=ucrt.lib"]
+rustflags = ["-C", "target-feature=+crt-static"]

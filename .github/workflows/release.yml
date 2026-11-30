@@ -136,14 +136,15 @@ jobs:
         run: node scripts/build-bridge.cjs linux-x64 win32-x64
 
       # O .cargo/config.toml liga +crt-static: o runtime do Visual C++ vai dentro do executável.
+      # Com --target, essa opção vale só para o Pulso, e não para os build scripts das dependências.
       - name: Compilar
-        run: cargo build --release --locked -p pulso --features custom-protocol
+        run: cargo build --release --locked --target x86_64-pc-windows-msvc -p pulso --features custom-protocol
 
       - name: Separar o arquivo
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force out | Out-Null
-          Copy-Item target\release\pulso.exe out\Pulso.exe
+          Copy-Item target\x86_64-pc-windows-msvc\release\pulso.exe out\Pulso.exe
           Get-Item out\Pulso.exe | Format-List Name, Length, VersionInfo
 
       # Abre o Pulso por alguns segundos para garantir que ele inicia sem fechar sozinho.

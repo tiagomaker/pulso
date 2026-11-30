@@ -120,8 +120,8 @@ Todos rodam em pastas temporárias e **não tocam** nos seus arquivos reais de `
 
 ```powershell
 node scripts\build-bridge.cjs linux-x64 win32-x64
-cargo build --release -p pulso --features custom-protocol
-# resultado: target\release\pulso.exe
+cargo build --release --target x86_64-pc-windows-msvc -p pulso --features custom-protocol
+# resultado: target\x86_64-pc-windows-msvc\release\pulso.exe
 ```
 
 ### No Linux ou WSL (cross-compilação)
@@ -134,10 +134,12 @@ npm run dist:win
 O script `scripts/build-windows.sh` faz três coisas:
 
 1. compila as pontes, se ainda não existirem;
-2. roda `cargo xwin build --release --target x86_64-pc-windows-msvc -p pulso --features custom-protocol`;
+2. roda `cargo xwin build --release --target x86_64-pc-windows-msvc -p pulso --features custom-protocol`, acrescentando o `ucrt.lib` que o `lld-link` exige;
 3. copia o resultado para `dist/Pulso.exe`.
 
 O `.cargo/config.toml` liga o `+crt-static`. Com isso, o runtime do Visual C++ fica **dentro** do executável e o `.exe` roda em qualquer Windows 10 ou 11 sem instalar nada. O aviso `LNK4099` (PDB não encontrado) pode ser ignorado.
+
+No Windows, o `--target` é importante: sem ele, a CRT estática também vale para os build scripts das dependências.
 
 > [!NOTE]
 > `--features custom-protocol` é o que faz o executável usar a interface embutida em vez de um servidor de desenvolvimento. O `cargo tauri build` liga essa opção sozinho; com `cargo build`, ligue à mão.
@@ -185,7 +187,7 @@ Os arquivos da [página de versões](https://github.com/tiagomaker/pulso/release
 
 | Arquivo | Runner | Comando |
 | --- | --- | --- |
-| `Pulso.exe` | `windows-2022` | `cargo build --release --locked -p pulso --features custom-protocol` (compilação nativa, sem `cargo-xwin`) |
+| `Pulso.exe` | `windows-2022` | `cargo build --release --locked --target x86_64-pc-windows-msvc -p pulso --features custom-protocol` (compilação nativa, sem `cargo-xwin`) |
 | AppImage e `.deb` | `ubuntu-22.04` | `scripts/build-linux.sh` |
 
 O Linux usa o Ubuntu 22.04 de propósito. Um binário só roda em distros com a glibc igual ou mais nova que a do lugar onde foi compilado, e a do 22.04 (2.35) é mais antiga que a das versões atuais.
