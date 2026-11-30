@@ -75,6 +75,8 @@ Baixe o arquivo da sua plataforma na [página de versões](https://github.com/ti
 > ```powershell
 > Get-FileHash .\Pulso.exe -Algorithm SHA256
 > ```
+>
+> Os executáveis são compilados pelo GitHub Actions e têm atestação de procedência. Veja [como conferir um executável](SECURITY.md#como-conferir-um-executável).
 
 > [!TIP]
 > **Bandeja no GNOME.** No Linux, a bandeja e a posição da janela dependem do ambiente gráfico. No GNOME, o ícone da bandeja só aparece com a extensão [AppIndicator](https://extensions.gnome.org/extension/615/appindicator-support/).

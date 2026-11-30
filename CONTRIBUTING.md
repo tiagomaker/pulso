@@ -123,4 +123,14 @@ O Pulso segue o [Versionamento Semântico](https://semver.org/lang/pt-BR/). A ve
 - `src-tauri/tauri.conf.json`;
 - `package.json`.
 
-As versões publicadas ficam em [Releases](https://github.com/tiagomaker/pulso/releases), com os executáveis e as somas SHA-256.
+As versões publicadas ficam em [Releases](https://github.com/tiagomaker/pulso/releases), com os executáveis, as somas SHA-256 e as atestações de procedência.
+
+### Como uma versão é publicada
+
+Este passo é feito só pelo mantenedor:
+
+1. Atualizar a versão nos três arquivos acima e mover as entradas de `[Não lançado]` para uma seção nova no `CHANGELOG.md`.
+2. Fazer o merge dessas mudanças em `main`.
+3. Criar e enviar a tag: `git tag v0.2.1 && git push origin v0.2.1`.
+4. O workflow [Release](.github/workflows/release.yml) confere se a tag, as três versões e o `CHANGELOG.md` batem. Depois compila o `Pulso.exe` no Windows e o AppImage e o `.deb` no Linux, abre o `Pulso.exe` para ver se ele inicia, gera o `SHA256SUMS.txt` e as atestações, e cria o release como **rascunho**.
+5. O mantenedor revisa o rascunho e clica em **Publish release**.

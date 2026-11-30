@@ -12,6 +12,7 @@ Este guia vai do clone do repositório até o `Pulso.exe`, o AppImage e o `.deb`
 - [4. Gerar o Pulso.exe (Windows)](#4-gerar-o-pulsoexe-windows)
 - [5. Gerar o AppImage e o .deb (Linux)](#5-gerar-o-appimage-e-o-deb-linux)
 - [6. Capturas de tela da documentação](#6-capturas-de-tela-da-documentação)
+- [Executáveis oficiais](#executáveis-oficiais)
 - [Problemas comuns](#problemas-comuns)
 
 ## Visão geral
@@ -177,6 +178,21 @@ O script aceita duas variáveis de ambiente para usar instalações que você j�
 - `CHROMIUM`: caminho para o executável do Chrome ou Chromium.
 
 Se você mudar a interface, gere as capturas de novo no mesmo pull request.
+
+## Executáveis oficiais
+
+Os arquivos da [página de versões](https://github.com/tiagomaker/pulso/releases) **não** são gerados na máquina de ninguém. Quem gera é o workflow [`release.yml`](../.github/workflows/release.yml), no GitHub Actions:
+
+| Arquivo | Runner | Comando |
+| --- | --- | --- |
+| `Pulso.exe` | `windows-2022` | `cargo build --release --locked -p pulso --features custom-protocol` (compilação nativa, sem `cargo-xwin`) |
+| AppImage e `.deb` | `ubuntu-22.04` | `scripts/build-linux.sh` |
+
+O Linux usa o Ubuntu 22.04 de propósito. Um binário só roda em distros com a glibc igual ou mais nova que a do lugar onde foi compilado, e a do 22.04 (2.35) é mais antiga que a das versões atuais.
+
+Uma compilação local serve para desenvolver e testar. Ela embute caminhos da sua máquina, como o da pasta `~/.cargo/registry`, nas mensagens de erro do executável. Por isso ela não deve ser distribuída.
+
+Para testar o empacotamento sem criar um release, rode o workflow à mão em **Actions → Release → Run workflow**. Os arquivos ficam como artefatos da execução.
 
 ## Problemas comuns
 

@@ -1,0 +1,245 @@
+# Gera os executáveis oficiais a partir do código publicado e cria um rascunho de release.
+#
+# - Um push de tag `v*` (por exemplo, `v0.2.1`) compila tudo e cria o release como RASCUNHO.
+#   Nada fica público até o mantenedor revisar e clicar em "Publish release".
+# - Rodar à mão (workflow_dispatch) só compila e guarda os arquivos como artefatos da execução,
+#   sem criar release. Serve para testar o empacotamento.
+#
+# Cada arquivo publicado tem uma atestação de procedência (SLSA) assinada pelo GitHub, que liga
+# o arquivo a este workflow e ao commit exato. Para conferir:
+#   gh attestation verify Pulso.exe -R tiagomaker/pulso
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  version:
+    name: Conferir a versão
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.read.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: As três versões e a tag precisam ser iguais
+        id: read
+        run: |
+          set -euo pipefail
+          tauri="$(node -p "require('./src-tauri/tauri.conf.json').version")"
+          npm="$(node -p "require('./package.json').version")"
+          cargo="$(sed -n '/^\[workspace.package\]/,/^\[/{s/^version *= *"\(.*\)"/\1/p}' Cargo.toml)"
+          echo "tauri.conf.json=$tauri package.json=$npm Cargo.toml=$cargo"
+          if [ "$tauri" != "$npm" ] || [ "$tauri" != "$cargo" ]; then
+            echo "::error::As versões em Cargo.toml, tauri.conf.json e package.json estão diferentes."
+            exit 1
+          fi
+          if [ "${GITHUB_REF_TYPE}" = "tag" ] && [ "${GITHUB_REF_NAME}" != "v$tauri" ]; then
+            echo "::error::A tag ${GITHUB_REF_NAME} não bate com a versão v$tauri do código."
+            exit 1
+          fi
+          if [ "${GITHUB_REF_TYPE}" = "tag" ] && ! grep -q "^## \[$tauri\]" CHANGELOG.md; then
+            echo "::error::O CHANGELOG.md não tem a seção [$tauri]."
+            exit 1
+          fi
+          echo "version=$tauri" >> "$GITHUB_OUTPUT"
+
+  linux:
+    name: Linux (AppImage e .deb)
+    needs: version
+    # A glibc do 22.04 (2.35) faz o binário rodar também em distros mais antigas que a do runner atual.
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Dependências do sistema
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential file patchelf \
+            libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev libxdo-dev
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: bridge/go.mod
+          cache-dependency-path: bridge/go.mod
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Tauri CLI
+        run: cargo install tauri-cli --version "^2" --locked
+
+      - name: Compilar a ponte
+        run: node scripts/build-bridge.cjs linux-x64 win32-x64
+
+      - name: Empacotar
+        run: bash scripts/build-linux.sh
+
+      - name: Separar os arquivos
+        run: |
+          set -euo pipefail
+          v="${{ needs.version.outputs.version }}"
+          mkdir -p out
+          cp "target/release/bundle/appimage/Pulso_${v}_amd64.AppImage" out/
+          cp target/release/bundle/deb/Pulso_${v}_amd64.deb out/
+          ls -l out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: out/*
+          if-no-files-found: error
+
+  windows:
+    name: Windows (Pulso.exe)
+    needs: version
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: bridge/go.mod
+          cache-dependency-path: bridge/go.mod
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Compilar a ponte
+        run: node scripts/build-bridge.cjs linux-x64 win32-x64
+
+      # O .cargo/config.toml liga +crt-static: o runtime do Visual C++ vai dentro do executável.
+      - name: Compilar
+        run: cargo build --release --locked -p pulso --features custom-protocol
+
+      - name: Separar o arquivo
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force out | Out-Null
+          Copy-Item target\release\pulso.exe out\Pulso.exe
+          Get-Item out\Pulso.exe | Format-List Name, Length, VersionInfo
+
+      # Abre o Pulso por alguns segundos para garantir que ele inicia sem fechar sozinho.
+      - name: Teste de abertura
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath out\Pulso.exe -PassThru
+          Start-Sleep -Seconds 10
+          if ($p.HasExited) { throw "O Pulso fechou sozinho ao abrir (código $($p.ExitCode))." }
+          Stop-Process -Id $p.Id -Force
+          Write-Host "O Pulso abriu e continuou rodando."
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: out/Pulso.exe
+          if-no-files-found: error
+
+  release:
+    name: Rascunho do release
+    if: github.ref_type == 'tag'
+    needs: [version, linux, windows]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write # criar o release
+      id-token: write # assinar a atestação
+      attestations: write # gravar a atestação
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Somas SHA-256
+        working-directory: dist
+        run: |
+          sha256sum Pulso.exe Pulso_*.AppImage Pulso_*.deb > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            dist/Pulso.exe
+            dist/Pulso_*.AppImage
+            dist/Pulso_*.deb
+
+      - name: Notas do release
+        run: |
+          set -euo pipefail
+          v="${{ needs.version.outputs.version }}"
+          {
+            # A seção da versão no CHANGELOG, sem o título.
+            awk -v v="$v" '
+              index($0, "## [" v "]") == 1 { on = 1; next }
+              on && /^## \[/ { exit }
+              on && /^\[[^]]*\]: http/ { next }
+              on { print }
+            ' CHANGELOG.md
+            cat <<EOF
+
+          ## Arquivos
+
+          | Sistema | Arquivo |
+          | --- | --- |
+          | Windows 10/11 x64 | \`Pulso.exe\` |
+          | Linux x64, qualquer distro | \`Pulso_${v}_amd64.AppImage\` |
+          | Debian e Ubuntu | \`Pulso_${v}_amd64.deb\` |
+
+          Como abrir cada um: [Baixar e abrir](https://github.com/${GITHUB_REPOSITORY}/blob/v${v}/README.md#baixar-e-abrir).
+
+          ## Conferir os arquivos
+
+          Os arquivos foram compilados pelo GitHub Actions a partir do commit ${GITHUB_SHA::7}, na [execução ${GITHUB_RUN_ID}](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}).
+
+          - **Soma SHA-256:** compare com o \`SHA256SUMS.txt\`. No Linux: \`sha256sum -c SHA256SUMS.txt --ignore-missing\`. No Windows: \`Get-FileHash .\\Pulso.exe -Algorithm SHA256\`.
+          - **Procedência:** com o [GitHub CLI](https://cli.github.com), \`gh attestation verify <arquivo> -R ${GITHUB_REPOSITORY}\` confirma que o arquivo saiu deste repositório e deste workflow.
+          EOF
+          } > notes.md
+          cat notes.md
+
+      - name: Criar o rascunho
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          v="${{ needs.version.outputs.version }}"
+          files=(dist/Pulso.exe dist/Pulso_*.AppImage dist/Pulso_*.deb dist/SHA256SUMS.txt)
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            # Execução repetida: substitui os arquivos, sem mexer no estado do release.
+            gh release upload "$GITHUB_REF_NAME" "${files[@]}" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" "${files[@]}" \
+              --draft --verify-tag --title "Pulso $v" --notes-file notes.md
+          fi

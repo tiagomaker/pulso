@@ -64,4 +64,28 @@ O [docs/PRIVACY.md](docs/PRIVACY.md) lista tudo o que o app lê, grava e executa
 - Os históricos dos agentes são abertos só para leitura.
 - Os arquivos de configuração são lidos de novo logo antes de cada gravação, e a permissão original é mantida.
 - Os programas do sistema rodam com argumentos fixos, sem passar por um shell.
-- Os executáveis publicados vêm acompanhados de somas SHA-256 no `SHA256SUMS.txt` de cada release.
+- Os executáveis publicados são compilados pelo [GitHub Actions](.github/workflows/release.yml) a partir do código deste repositório, nunca na máquina de alguém.
+
+## Como conferir um executável
+
+Cada release traz um `SHA256SUMS.txt` e uma **atestação de procedência** assinada pelo GitHub. A atestação liga cada arquivo ao commit e à execução do workflow que o gerou.
+
+**Soma SHA-256**, para saber se o arquivo chegou inteiro:
+
+```bash
+# Linux, na pasta onde estão os arquivos baixados
+sha256sum -c SHA256SUMS.txt --ignore-missing
+```
+
+```powershell
+# Windows: compare o resultado com a linha do Pulso.exe no SHA256SUMS.txt
+Get-FileHash .\Pulso.exe -Algorithm SHA256
+```
+
+**Procedência**, para saber se o arquivo saiu mesmo deste repositório (precisa do [GitHub CLI](https://cli.github.com)):
+
+```bash
+gh attestation verify Pulso.exe -R tiagomaker/pulso
+```
+
+Se a verificação falhar, não abra o arquivo. Relate o caso pelo canal privado descrito acima.
