@@ -1,0 +1,27 @@
+{
+  "name": "pulso-desktop",
+  "productName": "Pulso",
+  "version": "0.2.0",
+  "private": true,
+  "description": "Monitor desktop de tokens, cotas e sessões do Claude Code, do Codex e do Gemini CLI",
+  "author": "tiagomaker",
+  "license": "MIT",
+  "homepage": "https://github.com/tiagomaker/pulso#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tiagomaker/pulso.git"
+  },
+  "bugs": {
+    "url": "https://github.com/tiagomaker/pulso/issues"
+  },
+  "scripts": {
+    "start": "cargo tauri dev",
+    "test": "cargo test --workspace",
+    "bridge": "node scripts/build-bridge.cjs",
+    "dist:linux": "bash scripts/build-linux.sh",
+    "dist:win": "bash scripts/build-windows.sh"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

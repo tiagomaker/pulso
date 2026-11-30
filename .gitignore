@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.build/
+target/
+.omc/
+src-tauri/gen/schemas/
+*.log
+.DS_Store
+Thumbs.db

@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pulso</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="pulso-api.js" defer></script>
+  <script src="ui.js" defer></script>
+</head>
+<body>
+  <div id="bar" class="bar" aria-label="Pulso na barra de tarefas" title="Arraste para mover · duplo clique abre o Pulso">
+    <span class="bar-grip" aria-hidden="true"><img src="assets/pulso.png" width="18" height="18" alt=""></span>
+    <div id="bar-items" class="bar-items"></div>
+    <button class="icon-button bar-exit" id="bar-exit" aria-label="Abrir o Pulso" title="Abrir o Pulso"><span class="icon i-expand"></span></button>
+  </div>
+  <div class="window">
+    <header class="titlebar" data-tauri-drag-region>
+      <div class="wordmark">
+        <img src="assets/pulso.png" width="39" height="39" alt="">
+        <div><h1>Pulso</h1><p>Monitor de agentes</p></div>
+      </div>
+      <div class="window-actions">
+        <button class="icon-button" id="settings-open" aria-label="Preferências" title="Preferências"><span class="icon i-sliders"></span></button>
+        <button class="icon-button" id="pin" aria-label="Sempre no topo" aria-pressed="true" title="Sempre no topo"><span class="icon i-pin"></span></button>
+        <button class="icon-button" id="discreet" aria-label="Modo discreto" aria-pressed="false" title="Modo discreto"><span class="icon i-eye"></span></button>
+        <button class="icon-button" id="taskbar" aria-label="Modo barra de tarefas" aria-pressed="false" title="Modo barra de tarefas"><span class="icon i-taskbar"></span></button>
+        <button class="icon-button" id="minimize" aria-label="Minimizar" title="Minimizar"><span class="icon i-minimize"></span></button>
+        <button class="icon-button close-button" id="close" aria-label="Fechar o Pulso" title="Fechar o Pulso"><span class="icon i-close"></span></button>
+      </div>
+    </header>
+
+    <nav class="tab-wrap" aria-label="Telas">
+      <div class="tabs" role="tablist" aria-label="Painel do Pulso">
+        <button id="overview-tab" role="tab" aria-controls="overview" aria-selected="true"><span class="icon i-dashboard"></span> Visão geral</button>
+        <button id="activity-tab" role="tab" aria-controls="activity" aria-selected="false" tabindex="-1"><span class="icon i-activity"></span> Atividade <span id="waiting-count" class="tab-count" hidden></span></button>
+      </div>
+    </nav>
+
+    <main id="content">
+      <section id="overview" role="tabpanel" aria-labelledby="overview-tab">
+        <div class="section-head">
+          <h2>Consumo</h2>
+          <span class="date-label"><span class="icon i-clock"></span> Hoje</span>
+        </div>
+        <div id="providers" class="provider-grid" aria-label="Uso por agente"></div>
+        <div id="carousel-dots" class="carousel-dots" role="group" aria-label="Escolher agente" hidden></div>
+        <div id="demo-banner" class="demo-banner" hidden><span>Dados de demonstração</span><button class="text-button" id="demo-stop">Voltar ao monitor</button></div>
+
+        <div class="section-head activity-heading">
+          <h2>Atividade recente</h2>
+          <button class="text-button" id="activity-open">Ver tudo <span class="icon i-arrow"></span></button>
+        </div>
+        <div id="recent-list" class="activity-list"></div>
+      </section>
+
+      <section id="activity" role="tabpanel" aria-labelledby="activity-tab" hidden>
+        <div class="section-head timeline-head"><h2>Atividade</h2><span id="activity-total" class="date-label"></span></div>
+        <div class="filters" role="group" aria-label="Filtrar por estado">
+          <button type="button" data-filter="all" aria-pressed="true">Todas</button>
+          <button type="button" data-filter="waiting" aria-pressed="false">Aguardando</button>
+          <button type="button" data-filter="working" aria-pressed="false">Em andamento</button>
+          <button type="button" data-filter="done" aria-pressed="false">Concluídas</button>
+        </div>
+        <div id="full-list" class="activity-list"></div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <div class="connection"><span id="connection-dot" class="status-dot"></span><span id="status-text" role="status">Lendo sessões locais…</span></div>
+      <button class="icon-button" id="refresh" aria-label="Atualizar dados" title="Atualizar dados"><span class="icon i-refresh"></span></button>
+    </footer>
+  </div>
+
+  <dialog id="settings" aria-labelledby="settings-title">
+    <div class="dialog-title"><h2 id="settings-title">Preferências</h2><button class="icon-button dialog-close" aria-label="Fechar preferências" title="Fechar"><span class="icon i-close"></span></button></div>
+    <div class="dialog-content">
+      <div class="preference-group">
+        <label class="preference"><span>Sempre no topo</span><input class="toggle" type="checkbox" data-preference="pinned"></label>
+        <label class="preference"><span>Notificações do sistema<small>Avisos de pedidos, respostas e erros</small></span><input class="toggle" type="checkbox" data-preference="notifications"></label>
+        <label class="preference"><span>Ocultar projetos<small>Oculta os projetos e o texto das sessões</small></span><input class="toggle" type="checkbox" data-preference="private"></label>
+        <label class="preference"><span>Iniciar com o sistema<small>Abre o Pulso na bandeja ao entrar no computador</small></span><input class="toggle" type="checkbox" data-preference="autostart"></label>
+      </div>
+
+      <h3>Carrossel do modo discreto</h3>
+      <div class="preference-group">
+        <label class="preference"><span>Claude Code</span><input class="toggle" type="checkbox" data-card="claude"></label>
+        <label class="preference"><span>Codex</span><input class="toggle" type="checkbox" data-card="codex"></label>
+        <label class="preference"><span>Gemini<small>Lido dos registros do Gemini CLI</small></span><input class="toggle" type="checkbox" data-card="gemini"></label>
+      </div>
+
+      <h3>Suas IAs</h3>
+      <div class="integration">
+        <div><strong>Assistente de configuração</strong><p>Procura de novo o Claude Code, o Codex e o Gemini neste computador e no WSL.</p></div>
+        <button class="button" id="setup-open">Procurar de novo</button>
+      </div>
+
+      <h3>Integrações</h3>
+      <div class="integration">
+        <div><strong>Limites do Claude Code</strong><p id="claude-integration-text">Use a linha de status para receber as cotas disponibilizadas pelo seu plano.</p></div>
+        <button class="button" data-provider="claude">Ativar</button>
+      </div>
+      <div class="integration">
+        <div><strong>Aprovações do Codex</strong><p id="codex-integration-text">Receba um aviso quando o Codex pedir permissão.</p></div>
+        <button class="button" data-provider="codex">Ativar</button>
+      </div>
+      <p id="settings-error" class="settings-error" role="status" hidden></p>
+    </div>
+    <div class="dialog-footer"><button class="text-button" id="demo-toggle">Ver demonstração</button><button class="text-button quit-button" id="quit">Sair do Pulso</button></div>
+  </dialog>
+
+  <dialog id="setup" aria-labelledby="setup-title">
+    <div class="dialog-title"><h2 id="setup-title">Bem-vindo ao Pulso</h2><button class="icon-button dialog-close" aria-label="Fechar assistente" title="Fechar"><span class="icon i-close"></span></button></div>
+    <div class="dialog-content">
+      <p class="setup-lead">O Pulso mostra quanto você já usou das suas IAs de programação. Primeiro, vamos encontrá-las.</p>
+      <p class="setup-searching" id="setup-searching" role="status"><span class="icon i-refresh"></span>Procurando suas IAs…</p>
+      <div id="setup-results" hidden>
+        <ul class="setup-agents" id="setup-agents"></ul>
+        <div class="setup-none" id="setup-none" hidden>
+          <strong>Não encontramos nenhuma IA de programação</strong>
+          <p>O Pulso acompanha ferramentas que trabalham no seu código: Claude Code, Codex e Gemini CLI, no terminal ou no editor. Conversas no site do ChatGPT, do Claude ou do Gemini não aparecem aqui.</p>
+          <p>Se você instalar uma delas depois, use “Procurar de novo”.</p>
+        </div>
+        <div id="setup-stopped"></div>
+        <h3>Outras pastas</h3>
+        <p class="setup-hint">Usa as IAs em outro usuário, numa cópia ou num disco externo? Escolha a pasta <code>.claude</code>, <code>.codex</code> ou <code>.gemini</code>, ou a pasta do usuário que tem uma delas.</p>
+        <ul class="setup-folders" id="setup-folders"></ul>
+        <button class="text-button" id="setup-pick"><span class="icon i-arrow"></span>Procurar em outra pasta…</button>
+        <div class="integration setup-quota" id="setup-quota" hidden>
+          <div><strong>Cota do Claude</strong><p id="setup-quota-text">O Pulso lê a cota pela linha de status do Claude Code. A sua linha atual continua aparecendo.</p></div>
+          <button class="button" id="setup-quota-button">Mostrar quanto falta da sua cota do Claude</button>
+        </div>
+      </div>
+      <p id="setup-error" class="settings-error" role="alert" hidden></p>
+    </div>
+    <div class="dialog-footer"><button class="text-button" id="setup-again">Procurar de novo</button><button class="button setup-done" id="setup-done">Concluir</button></div>
+  </dialog>
+
+  <dialog id="details" aria-labelledby="detail-title">
+    <div class="dialog-title"><h2 id="detail-title">Sessão</h2><button class="icon-button dialog-close" aria-label="Fechar detalhes" title="Fechar"><span class="icon i-close"></span></button></div>
+    <div class="dialog-content detail-body">
+      <p id="detail-meta" class="detail-meta"></p>
+      <p id="detail-text" class="detail-text"></p>
+    </div>
+  </dialog>
+</body>
+</html>

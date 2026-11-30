@@ -1,0 +1,34 @@
+name: 💡 Sugerir uma melhoria
+description: Uma ideia nova ou uma mudança em algo que já existe.
+labels: ["melhoria", "triagem"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Ideias são bem-vindas! Antes de enviar, veja as [regras do projeto](https://github.com/tiagomaker/pulso/blob/main/CONTRIBUTING.md#regras-do-projeto). Por exemplo: o Pulso não faz conexões de rede e nunca altera os históricos dos agentes.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Qual problema você quer resolver?
+      description: Conte a situação do dia a dia. Comece pelo problema, não pela solução.
+      placeholder: Uso o Claude em dois computadores e quero ver os dois juntos.
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Como você imagina a solução?
+      description: Como deveria funcionar do ponto de vista de quem usa.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternativas que você considerou
+      description: Outras formas de resolver, ou como você contorna o problema hoje.
+  - type: checkboxes
+    id: contribute
+    attributes:
+      label: Contribuição
+      options:
+        - label: Eu gostaria de implementar esta melhoria (combine na issue antes de começar).

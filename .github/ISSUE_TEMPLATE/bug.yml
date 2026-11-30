@@ -1,0 +1,82 @@
+name: 🐞 Relatar um problema
+description: Algo não funciona como deveria.
+labels: ["bug", "triagem"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Obrigado por relatar! Antes de enviar:
+
+        - Procure nas [issues existentes](https://github.com/tiagomaker/pulso/issues?q=is%3Aissue) se o problema já foi relatado.
+        - **Falha de segurança?** Não use este formulário. Siga o [SECURITY.md](https://github.com/tiagomaker/pulso/blob/main/SECURITY.md).
+        - **Não cole logs sem revisar.** Arquivos `.jsonl`, `settings.json` e `hooks.json` podem ter código, caminhos e credenciais.
+  - type: textarea
+    id: what
+    attributes:
+      label: O que aconteceu?
+      description: Descreva o problema e o que você esperava que acontecesse.
+      placeholder: Ao abrir o modo discreto, o consumo do Codex fica zerado, mas eu tenho sessões de hoje.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Como reproduzir
+      description: Os passos, na ordem, para o problema acontecer.
+      placeholder: |
+        1. Abrir o Pulso
+        2. Clicar em ...
+        3. Ver que ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Versão do Pulso
+      description: "No Windows: botão direito no Pulso.exe → Propriedades → Detalhes. No Linux: o nome do AppImage ou `apt show pulso`."
+      placeholder: "0.2.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Sistema
+      options:
+        - Windows 11
+        - Windows 10
+        - Linux (AppImage)
+        - Linux (.deb)
+        - Outro
+    validations:
+      required: true
+  - type: checkboxes
+    id: agents
+    attributes:
+      label: Agentes envolvidos
+      options:
+        - label: Claude Code
+        - label: Codex
+        - label: Gemini CLI
+  - type: dropdown
+    id: where
+    attributes:
+      label: Onde os agentes rodam?
+      multiple: true
+      options:
+        - No próprio Windows
+        - Dentro do WSL
+        - No Linux (sem WSL)
+        - Numa pasta adicionada à mão
+        - Não sei
+  - type: textarea
+    id: extra
+    attributes:
+      label: Informações extras
+      description: Capturas de tela (com **Ocultar projetos** ligado, se preferir), mensagens de erro, integrações ativas, distro do WSL etc.
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Confirmação
+      options:
+        - label: Revisei o que colei aqui e não há dados pessoais, código privado nem credenciais.
+          required: true

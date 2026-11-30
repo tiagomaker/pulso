@@ -1,0 +1,225 @@
+mod common;
+
+use std::path::PathBuf;
+
+use common::*;
+use pulso_core::{LocalMonitor, Provider};
+use serde_json::{json, Value};
+
+struct Fixture {
+    _folder: Folder,
+    monitor: LocalMonitor,
+    claude_home: PathBuf,
+    codex_home: PathBuf,
+    codex_log: PathBuf,
+    claude_log: PathBuf,
+}
+
+fn fixture() -> Fixture {
+    let folder = Folder::new("pulso-monitor-");
+    let codex_home = folder.join("codex");
+    let claude_home = folder.join("claude");
+    Fixture {
+        monitor: LocalMonitor::new(&claude_home, &codex_home),
+        codex_log: codex_home
+            .join("sessions/2026/11/30/rollout-2026-11-30T14-12-01-codex-id.jsonl"),
+        claude_log: claude_home.join("projects/project/claude-id.jsonl"),
+        claude_home,
+        codex_home,
+        _folder: folder,
+    }
+}
+
+fn codex(at: i64, kind: &str, payload: Value) -> Value {
+    json!({ "timestamp": iso(at), "type": kind, "payload": payload })
+}
+
+fn claude(at: i64, kind: &str, fields: Value) -> Value {
+    let mut record = json!({ "timestamp": iso(at), "type": kind, "sessionId": "claude-id", "cwd": "/home/example/projeto" });
+    record
+        .as_object_mut()
+        .unwrap()
+        .extend(fields.as_object().unwrap().clone());
+    record
+}
+
+#[test]
+fn codex_daily_deltas_partial_utf8_and_stale_limits() {
+    let mut f = fixture();
+    let now = now();
+    let total_limits = |at: i64, count: i64, limits: Value| {
+        turn(
+            at,
+            "token_count",
+            json!({ "info": { "total_token_usage": { "total_tokens": count } }, "rate_limits": limits }),
+        )
+    };
+    write_at(
+        &f.codex_log,
+        lines(&[
+            codex(
+                now - 93_600_000,
+                "session_meta",
+                json!({ "id": "codex-id", "cwd": "C:\\Users\\example\\projeto" }),
+            ),
+            total(now - 90_000_000, 500),
+            turn(now - 90_000, "task_started", json!({})),
+            total_limits(
+                now - 20_000,
+                670,
+                json!({ "limit_id": "codex",
+                "primary": { "used_percent": 40, "window_minutes": 300, "resets_at": (now + 30_000) as f64 / 1000.0 },
+                "secondary": { "used_percent": 81, "window_minutes": 10080, "resets_at": (now - 10_000) as f64 / 1000.0 } }),
+            ),
+            total(now - 10_000, 670),
+        ]),
+        now,
+    );
+    let completed = format!(
+        "{}\n",
+        turn(
+            now,
+            "task_complete",
+            json!({ "last_agent_message": "Migração validada ✅" })
+        )
+    );
+    let bytes = completed.as_bytes();
+    let split = completed.find('✅').unwrap() + 2;
+    append_at(&f.codex_log, &bytes[..split], now);
+
+    let snapshot = f.monitor.collect(now, false);
+    let account = snapshot.provider(Provider::Codex);
+    assert_eq!(account.tokens, 170.0);
+    let windows: Vec<(f64, bool)> = account
+        .windows
+        .iter()
+        .map(|w| (w.quota.percent, w.stale))
+        .collect();
+    assert_eq!(windows, vec![(40.0, false), (81.0, true)]);
+    assert_eq!(snapshot.rows[0].kind, "working");
+
+    append_at(&f.codex_log, &bytes[split..], now);
+    let snapshot = f.monitor.collect(now + 2_500, false);
+    let rows: Vec<_> = snapshot
+        .rows
+        .iter()
+        .map(|r| (r.kind, r.project.as_str(), r.message.as_str()))
+        .collect();
+    assert_eq!(rows, vec![("done", "projeto", "Migração validada ✅")]);
+    assert_eq!(snapshot.provider(Provider::Codex).tokens, 170.0);
+}
+
+#[test]
+fn claude_dedupes_streaming_usage_and_resolves_live_request() {
+    let mut f = fixture();
+    let now = now();
+    let assistant = |at: i64, content: Value, output: i64, stop: &str, id: &str| {
+        claude(
+            at,
+            "assistant",
+            json!({ "uuid": format!("{id}-{output}"), "message": { "id": id, "content": content, "stop_reason": stop,
+            "usage": { "input_tokens": 25, "cache_read_input_tokens": 100, "output_tokens": output } } }),
+        )
+    };
+    let question = json!([{ "type": "tool_use", "name": "AskUserQuestion", "id": "q1", "input": { "questions": [{ "question": "Qual período?" }] } }]);
+    write_at(
+        &f.claude_log,
+        lines(&[
+            claude(
+                now - 30_000,
+                "user",
+                json!({ "message": { "role": "user", "content": "Gerar relatório" } }),
+            ),
+            assistant(now - 25_000, json!([]), 2, "tool_use", "msg1"),
+            assistant(now - 24_000, question.clone(), 5, "tool_use", "msg1"),
+        ]),
+        now,
+    );
+    let mut branch = assistant(now - 24_000, question, 5, "tool_use", "msg1");
+    branch["sessionId"] = json!("branch");
+    branch["isSidechain"] = json!(true);
+    write_at(
+        &f.claude_home.join("projects/copy/branch.jsonl"),
+        lines(&[branch]),
+        now,
+    );
+    let live = f.claude_home.join("sessions/session.json");
+    let pid = std::process::id();
+    write_at(&live, json!({ "pid": pid, "sessionId": "claude-id", "status": "waiting", "statusUpdatedAt": now - 10_000 }).to_string(), now);
+    write_at(
+        &f.claude_home.join("pulso/limits.json"),
+        json!({ "at": now, "rateLimits": { "five_hour": { "used_percentage": 22, "resets_at": (now + 3_600_000) as f64 / 1000.0 } } }).to_string(),
+        now,
+    );
+    let snapshot = f.monitor.collect(now, false);
+    assert_eq!(snapshot.providers[0].tokens, 130.0);
+    assert_eq!(snapshot.providers[0].windows[0].quota.percent, 22.0);
+    let rows: Vec<_> = snapshot
+        .rows
+        .iter()
+        .map(|r| (r.kind, r.message.as_str()))
+        .collect();
+    assert_eq!(rows, vec![("waiting", "Qual período?")]);
+
+    append_at(
+        &f.claude_log,
+        lines(&[
+            claude(
+                now + 500,
+                "user",
+                json!({ "message": { "role": "user", "content": [{ "type": "tool_result", "tool_use_id": "q1" }] } }),
+            ),
+            assistant(
+                now + 700,
+                json!([{ "type": "text", "text": "Relatório pronto." }]),
+                10,
+                "end_turn",
+                "msg2",
+            ),
+        ]),
+        now,
+    );
+    write_at(&live, json!({ "pid": pid, "sessionId": "claude-id", "status": "idle", "statusUpdatedAt": now + 1_000 }).to_string(), now);
+    let snapshot = f.monitor.collect(now + 2_500, false);
+    assert_eq!(snapshot.providers[0].tokens, 265.0);
+    let rows: Vec<_> = snapshot
+        .rows
+        .iter()
+        .map(|r| (r.kind, r.message.as_str()))
+        .collect();
+    assert_eq!(rows, vec![("done", "Relatório pronto.")]);
+}
+
+#[test]
+fn codex_permission_request_until_new_tool_activity() {
+    let mut f = fixture();
+    let now = now();
+    write_at(
+        &f.codex_log,
+        lines(&[
+            codex(now - 12_000, "session_meta", json!({ "id": "codex-id" })),
+            turn(now - 11_000, "task_started", json!({})),
+        ]),
+        now,
+    );
+    write_at(
+        &f.codex_home.join("pulso/approvals/approval.json"),
+        json!({ "sessionId": "codex-id", "turnId": "turn-1", "at": now - 10_000, "message": "Executar os testes?" }).to_string(),
+        now,
+    );
+    let snapshot = f.monitor.collect(now, false);
+    let rows: Vec<_> = snapshot.rows.iter().map(|r| (r.kind, r.reason)).collect();
+    assert_eq!(rows, vec![("waiting", "approval")]);
+    append_at(
+        &f.codex_log,
+        lines(&[turn(
+            now + 1000,
+            "item_completed",
+            json!({ "item": { "type": "CommandExecution" } }),
+        )]),
+        now,
+    );
+    let snapshot = f.monitor.collect(now + 2_500, false);
+    let kinds: Vec<_> = snapshot.rows.iter().map(|r| r.kind).collect();
+    assert_eq!(kinds, vec!["working"]);
+}
