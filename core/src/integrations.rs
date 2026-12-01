@@ -83,7 +83,7 @@ fn config_location(file: &Path) -> Result<PathBuf, String> {
         Ok(real) => Ok(plain_path(real)),
         Err(error) if error.kind() == io::ErrorKind::NotFound => {
             if fs::symlink_metadata(file).is_ok_and(|info| info.file_type().is_symlink()) {
-                Err("O atalho para a configuração aponta para um arquivo ausente.".into())
+                Err("The configuration shortcut points to a missing file.".into())
             } else {
                 Ok(file.to_path_buf())
             }
@@ -96,9 +96,7 @@ fn current_configuration(file: &Path) -> Result<Value, String> {
     match read_json(file) {
         Ok(value) if value.is_object() => Ok(value),
         Err(StorageError::NotFound) => Ok(Value::Object(Map::new())),
-        _ => Err(
-            "O Pulso não conseguiu ler a configuração. Confira o arquivo JSON do agente.".into(),
-        ),
+        _ => Err("Pulso could not read the configuration. Check the agent's JSON file.".into()),
     }
 }
 
@@ -178,7 +176,7 @@ pub fn wsl_chmod(distro: &str, file: &str) -> Result<(), String> {
     ) {
         Some(output) if output.status.success() => Ok(()),
         _ => Err(format!(
-            "O Pulso não conseguiu preparar o conector no WSL ({distro})."
+            "Pulso could not set up the bridge in WSL ({distro})."
         )),
     }
 }
@@ -301,7 +299,7 @@ impl Integrations {
     pub fn configure(&self, provider: &str, enabled: bool) -> Result<IntegrationStatus, String> {
         let provider = Provider::parse(provider)
             .filter(|provider| Provider::INTEGRATED.contains(provider))
-            .ok_or("Agente desconhecido.")?;
+            .ok_or("Unknown agent.")?;
         let at = self.locations(provider);
         let settings = config_location(&at.settings)?;
         let original = current_configuration(&settings)?;
@@ -312,7 +310,7 @@ impl Integrations {
                 .executable
                 .as_deref()
                 .filter(|file| stat(file).is_some())
-                .ok_or("O conector precisa ser compilado para este sistema.")?;
+                .ok_or("The bridge needs to be built for this system.")?;
             install_bridge(executable, &at.bridge).map_err(|error| error.to_string())?;
             if let Some(run) = &at.inside_run {
                 (self.chmod)(at.source.distro.as_deref().unwrap_or_default(), run)?;
@@ -332,7 +330,10 @@ impl Integrations {
                         && (get(&previous, "type").as_str() != Some("command")
                             || !get(&previous, "command").is_string())
                     {
-                        return Err("A linha de status atual usa um formato que o Pulso não consegue preservar.".into());
+                        return Err(
+                            "The current status line uses a format that Pulso cannot preserve."
+                                .into(),
+                        );
                     }
                     write_json(&backup, &json!({ "previousStatusLine": previous }), 0o600)
                         .map_err(|error| error.to_string())?;
@@ -346,9 +347,7 @@ impl Integrations {
                         .as_object()
                         .and_then(|saved| saved.get("previousStatusLine"))
                     else {
-                        return Err(
-                            "A configuração anterior da linha de status está ausente.".into()
-                        );
+                        return Err("The previous status line configuration is missing.".into());
                     };
                     if truthy(previous) {
                         let command = get(previous, "command").clone();
@@ -368,7 +367,7 @@ impl Integrations {
             Provider::Codex => {
                 let hooks = get(&original, "hooks");
                 if truthy(hooks) && !hooks.is_object() {
-                    return Err("A configuração de hooks do Codex tem um formato inválido.".into());
+                    return Err("The Codex hooks configuration has an invalid format.".into());
                 }
                 let groups = codex_groups(&original);
                 if !object.get("hooks").is_some_and(Value::is_object) {
@@ -383,7 +382,7 @@ impl Integrations {
                         .get("PermissionRequest")
                         .is_some_and(|value| !value.is_null() && !value.is_array())
                     {
-                        return Err("O Codex tem uma configuração de aprovações inválida.".into());
+                        return Err("Codex has an invalid approvals configuration.".into());
                     }
                     let mut list = groups;
                     list.push(json!({ "hooks": [{
@@ -419,13 +418,13 @@ impl Integrations {
                     }
                 }
             }
-            Provider::Gemini => return Err("Este agente não tem integração.".into()),
+            Provider::Gemini => return Err("This agent has no integration.".into()),
         }
 
         let again = current_configuration(&settings)?;
         if serde_json::to_string(&again).ok() != serde_json::to_string(&original).ok() {
             return Err(
-                "A configuração mudou durante a alteração. Atualize o painel e tente de novo."
+                "The configuration changed while it was being updated. Refresh the panel and try again."
                     .into(),
             );
         }

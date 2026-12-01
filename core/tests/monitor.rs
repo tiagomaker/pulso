@@ -35,7 +35,7 @@ fn codex(at: i64, kind: &str, payload: Value) -> Value {
 }
 
 fn claude(at: i64, kind: &str, fields: Value) -> Value {
-    let mut record = json!({ "timestamp": iso(at), "type": kind, "sessionId": "claude-id", "cwd": "/home/example/projeto" });
+    let mut record = json!({ "timestamp": iso(at), "type": kind, "sessionId": "claude-id", "cwd": "/home/example/project" });
     record
         .as_object_mut()
         .unwrap()
@@ -60,7 +60,7 @@ fn codex_daily_deltas_partial_utf8_and_stale_limits() {
             codex(
                 now - 93_600_000,
                 "session_meta",
-                json!({ "id": "codex-id", "cwd": "C:\\Users\\example\\projeto" }),
+                json!({ "id": "codex-id", "cwd": "C:\\Users\\example\\project" }),
             ),
             total(now - 90_000_000, 500),
             turn(now - 90_000, "task_started", json!({})),
@@ -80,7 +80,7 @@ fn codex_daily_deltas_partial_utf8_and_stale_limits() {
         turn(
             now,
             "task_complete",
-            json!({ "last_agent_message": "Migração validada ✅" })
+            json!({ "last_agent_message": "Migration validated ✅" })
         )
     );
     let bytes = completed.as_bytes();
@@ -105,7 +105,7 @@ fn codex_daily_deltas_partial_utf8_and_stale_limits() {
         .iter()
         .map(|r| (r.kind, r.project.as_str(), r.message.as_str()))
         .collect();
-    assert_eq!(rows, vec![("done", "projeto", "Migração validada ✅")]);
+    assert_eq!(rows, vec![("done", "project", "Migration validated ✅")]);
     assert_eq!(snapshot.provider(Provider::Codex).tokens, 170.0);
 }
 
@@ -121,14 +121,14 @@ fn claude_dedupes_streaming_usage_and_resolves_live_request() {
             "usage": { "input_tokens": 25, "cache_read_input_tokens": 100, "output_tokens": output } } }),
         )
     };
-    let question = json!([{ "type": "tool_use", "name": "AskUserQuestion", "id": "q1", "input": { "questions": [{ "question": "Qual período?" }] } }]);
+    let question = json!([{ "type": "tool_use", "name": "AskUserQuestion", "id": "q1", "input": { "questions": [{ "question": "Which period?" }] } }]);
     write_at(
         &f.claude_log,
         lines(&[
             claude(
                 now - 30_000,
                 "user",
-                json!({ "message": { "role": "user", "content": "Gerar relatório" } }),
+                json!({ "message": { "role": "user", "content": "Generate report" } }),
             ),
             assistant(now - 25_000, json!([]), 2, "tool_use", "msg1"),
             assistant(now - 24_000, question.clone(), 5, "tool_use", "msg1"),
@@ -159,7 +159,7 @@ fn claude_dedupes_streaming_usage_and_resolves_live_request() {
         .iter()
         .map(|r| (r.kind, r.message.as_str()))
         .collect();
-    assert_eq!(rows, vec![("waiting", "Qual período?")]);
+    assert_eq!(rows, vec![("waiting", "Which period?")]);
 
     append_at(
         &f.claude_log,
@@ -171,7 +171,7 @@ fn claude_dedupes_streaming_usage_and_resolves_live_request() {
             ),
             assistant(
                 now + 700,
-                json!([{ "type": "text", "text": "Relatório pronto." }]),
+                json!([{ "type": "text", "text": "Report ready." }]),
                 10,
                 "end_turn",
                 "msg2",
@@ -187,7 +187,7 @@ fn claude_dedupes_streaming_usage_and_resolves_live_request() {
         .iter()
         .map(|r| (r.kind, r.message.as_str()))
         .collect();
-    assert_eq!(rows, vec![("done", "Relatório pronto.")]);
+    assert_eq!(rows, vec![("done", "Report ready.")]);
 }
 
 #[test]
@@ -204,7 +204,7 @@ fn codex_permission_request_until_new_tool_activity() {
     );
     write_at(
         &f.codex_home.join("pulso/approvals/approval.json"),
-        json!({ "sessionId": "codex-id", "turnId": "turn-1", "at": now - 10_000, "message": "Executar os testes?" }).to_string(),
+        json!({ "sessionId": "codex-id", "turnId": "turn-1", "at": now - 10_000, "message": "Run the tests?" }).to_string(),
         now,
     );
     let snapshot = f.monitor.collect(now, false);

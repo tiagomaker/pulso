@@ -1,12 +1,12 @@
-# Gera os executáveis oficiais a partir do código publicado e cria um rascunho de release.
+# Builds the official executables from the published source and creates a draft release.
 #
-# - Um push de tag `v*` (por exemplo, `v0.2.1`) compila tudo e cria o release como RASCUNHO.
-#   Nada fica público até o mantenedor revisar e clicar em "Publish release".
-# - Rodar à mão (workflow_dispatch) só compila e guarda os arquivos como artefatos da execução,
-#   sem criar release. Serve para testar o empacotamento.
+# - Pushing a `v*` tag (for example, `v0.2.1`) builds everything and creates the release as a DRAFT.
+#   Nothing is public until the maintainer reviews it and clicks "Publish release".
+# - Running it by hand (workflow_dispatch) only builds and keeps the files as artifacts of the run,
+#   without creating a release. Use it to test packaging.
 #
-# Cada arquivo publicado tem uma atestação de procedência (SLSA) assinada pelo GitHub, que liga
-# o arquivo a este workflow e ao commit exato. Para conferir:
+# Every published file has a build provenance attestation (SLSA) signed by GitHub, which ties
+# the file to this workflow and to the exact commit. To check it:
 #   gh attestation verify Pulso.exe -R tiagomaker/pulso
 name: Release
 
@@ -27,7 +27,7 @@ env:
 
 jobs:
   version:
-    name: Conferir a versão
+    name: Check the version
     runs-on: ubuntu-24.04
     outputs:
       version: ${{ steps.read.outputs.version }}
@@ -36,7 +36,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: As três versões e a tag precisam ser iguais
+      - name: The three versions and the tag must match
         id: read
         run: |
           set -euo pipefail
@@ -45,23 +45,23 @@ jobs:
           cargo="$(sed -n '/^\[workspace.package\]/,/^\[/{s/^version *= *"\(.*\)"/\1/p}' Cargo.toml)"
           echo "tauri.conf.json=$tauri package.json=$npm Cargo.toml=$cargo"
           if [ "$tauri" != "$npm" ] || [ "$tauri" != "$cargo" ]; then
-            echo "::error::As versões em Cargo.toml, tauri.conf.json e package.json estão diferentes."
+            echo "::error::The versions in Cargo.toml, tauri.conf.json and package.json differ."
             exit 1
           fi
           if [ "${GITHUB_REF_TYPE}" = "tag" ] && [ "${GITHUB_REF_NAME}" != "v$tauri" ]; then
-            echo "::error::A tag ${GITHUB_REF_NAME} não bate com a versão v$tauri do código."
+            echo "::error::The tag ${GITHUB_REF_NAME} does not match version v$tauri in the code."
             exit 1
           fi
           if [ "${GITHUB_REF_TYPE}" = "tag" ] && ! grep -q "^## \[$tauri\]" CHANGELOG.md; then
-            echo "::error::O CHANGELOG.md não tem a seção [$tauri]."
+            echo "::error::CHANGELOG.md has no [$tauri] section."
             exit 1
           fi
           echo "version=$tauri" >> "$GITHUB_OUTPUT"
 
   linux:
-    name: Linux (AppImage e .deb)
+    name: Linux (AppImage and .deb)
     needs: version
-    # A glibc do 22.04 (2.35) faz o binário rodar também em distros mais antigas que a do runner atual.
+    # The glibc in 22.04 (2.35) lets the binary also run on distros older than the current runner's.
     runs-on: ubuntu-22.04
     timeout-minutes: 60
     steps:
@@ -69,7 +69,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Dependências do sistema
+      - name: System dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
@@ -90,13 +90,13 @@ jobs:
       - name: Tauri CLI
         run: cargo install tauri-cli --version "^2" --locked
 
-      - name: Compilar a ponte
+      - name: Build the bridge
         run: node scripts/build-bridge.cjs linux-x64 win32-x64
 
-      - name: Empacotar
+      - name: Package
         run: bash scripts/build-linux.sh
 
-      - name: Separar os arquivos
+      - name: Collect the files
         run: |
           set -euo pipefail
           v="${{ needs.version.outputs.version }}"
@@ -132,30 +132,30 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
 
-      - name: Compilar a ponte
+      - name: Build the bridge
         run: node scripts/build-bridge.cjs linux-x64 win32-x64
 
-      # O .cargo/config.toml liga +crt-static: o runtime do Visual C++ vai dentro do executável.
-      # Com --target, essa opção vale só para o Pulso, e não para os build scripts das dependências.
-      - name: Compilar
+      # .cargo/config.toml turns on +crt-static: the Visual C++ runtime goes inside the executable.
+      # With --target, that option applies only to Pulso, not to the build scripts of its dependencies.
+      - name: Build
         run: cargo build --release --locked --target x86_64-pc-windows-msvc -p pulso --features custom-protocol
 
-      - name: Separar o arquivo
+      - name: Collect the file
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force out | Out-Null
           Copy-Item target\x86_64-pc-windows-msvc\release\pulso.exe out\Pulso.exe
           Get-Item out\Pulso.exe | Format-List Name, Length, VersionInfo
 
-      # Abre o Pulso por alguns segundos para garantir que ele inicia sem fechar sozinho.
-      - name: Teste de abertura
+      # Opens Pulso for a few seconds to make sure it starts and does not close by itself.
+      - name: Launch test
         shell: pwsh
         run: |
           $p = Start-Process -FilePath out\Pulso.exe -PassThru
           Start-Sleep -Seconds 10
-          if ($p.HasExited) { throw "O Pulso fechou sozinho ao abrir (código $($p.ExitCode))." }
+          if ($p.HasExited) { throw "Pulso closed by itself on launch (exit code $($p.ExitCode))." }
           Stop-Process -Id $p.Id -Force
-          Write-Host "O Pulso abriu e continuou rodando."
+          Write-Host "Pulso opened and kept running."
 
       - uses: actions/upload-artifact@v7
         with:
@@ -164,14 +164,14 @@ jobs:
           if-no-files-found: error
 
   release:
-    name: Rascunho do release
+    name: Draft release
     if: github.ref_type == 'tag'
     needs: [version, linux, windows]
     runs-on: ubuntu-24.04
     permissions:
-      contents: write # criar o release
-      id-token: write # assinar a atestação
-      attestations: write # gravar a atestação
+      contents: write # create the release
+      id-token: write # sign the attestation
+      attestations: write # store the attestation
     steps:
       - uses: actions/checkout@v7
         with:
@@ -182,7 +182,7 @@ jobs:
           path: dist
           merge-multiple: true
 
-      - name: Somas SHA-256
+      - name: SHA-256 checksums
         working-directory: dist
         run: |
           sha256sum Pulso.exe Pulso_*.AppImage Pulso_*.deb > SHA256SUMS.txt
@@ -195,12 +195,12 @@ jobs:
             dist/Pulso_*.AppImage
             dist/Pulso_*.deb
 
-      - name: Notas do release
+      - name: Release notes
         run: |
           set -euo pipefail
           v="${{ needs.version.outputs.version }}"
           {
-            # A seção da versão no CHANGELOG, sem o título.
+            # The CHANGELOG section for this version, without its heading.
             awk -v v="$v" '
               index($0, "## [" v "]") == 1 { on = 1; next }
               on && /^## \[/ { exit }
@@ -209,27 +209,27 @@ jobs:
             ' CHANGELOG.md
             cat <<EOF
 
-          ## Arquivos
+          ## Files
 
-          | Sistema | Arquivo |
+          | System | File |
           | --- | --- |
           | Windows 10/11 x64 | \`Pulso.exe\` |
-          | Linux x64, qualquer distro | \`Pulso_${v}_amd64.AppImage\` |
-          | Debian e Ubuntu | \`Pulso_${v}_amd64.deb\` |
+          | Linux x64, any distro | \`Pulso_${v}_amd64.AppImage\` |
+          | Debian and Ubuntu | \`Pulso_${v}_amd64.deb\` |
 
-          Como abrir cada um: [Baixar e abrir](https://github.com/${GITHUB_REPOSITORY}/blob/v${v}/README.md#baixar-e-abrir).
+          How to open each one: [Download and run](https://github.com/${GITHUB_REPOSITORY}/blob/v${v}/README.md#download-and-run).
 
-          ## Conferir os arquivos
+          ## Verify the files
 
-          Os arquivos foram compilados pelo GitHub Actions a partir do commit ${GITHUB_SHA::7}, na [execução ${GITHUB_RUN_ID}](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}).
+          GitHub Actions built these files from commit ${GITHUB_SHA::7}, in [run ${GITHUB_RUN_ID}](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}).
 
-          - **Soma SHA-256:** compare com o \`SHA256SUMS.txt\`. No Linux: \`sha256sum -c SHA256SUMS.txt --ignore-missing\`. No Windows: \`Get-FileHash .\\Pulso.exe -Algorithm SHA256\`.
-          - **Procedência:** com o [GitHub CLI](https://cli.github.com), \`gh attestation verify <arquivo> -R ${GITHUB_REPOSITORY}\` confirma que o arquivo saiu deste repositório e deste workflow.
+          - **SHA-256 checksum:** compare with \`SHA256SUMS.txt\`. On Linux: \`sha256sum -c SHA256SUMS.txt --ignore-missing\`. On Windows: \`Get-FileHash .\\Pulso.exe -Algorithm SHA256\`.
+          - **Provenance:** with the [GitHub CLI](https://cli.github.com), \`gh attestation verify <file> -R ${GITHUB_REPOSITORY}\` confirms that the file came from this repository and this workflow.
           EOF
           } > notes.md
           cat notes.md
 
-      - name: Criar o rascunho
+      - name: Create the draft
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -238,7 +238,7 @@ jobs:
           v="${{ needs.version.outputs.version }}"
           files=(dist/Pulso.exe dist/Pulso_*.AppImage dist/Pulso_*.deb dist/SHA256SUMS.txt)
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            # Execução repetida: substitui os arquivos, sem mexer no estado do release.
+            # Repeated run: replaces the files without touching the release's state.
             gh release upload "$GITHUB_REF_NAME" "${files[@]}" --clobber
           else
             gh release create "$GITHUB_REF_NAME" "${files[@]}" \

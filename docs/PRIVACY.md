@@ -1,149 +1,149 @@
-# Privacidade e arquivos
+# Privacy and files
 
-Este documento lista **tudo** o que o Pulso lê e grava no seu computador. Também explica como desfazer cada alteração. Se você encontrar algo que o Pulso faz e que não está aqui, isso é um defeito: abra uma [issue](https://github.com/tiagomaker/pulso/issues).
+This document lists **everything** Pulso reads and writes on your computer. It also explains how to undo each change. If you find something Pulso does that is not here, that is a bug: open an [issue](https://github.com/tiagomaker/pulso/issues).
 
-## Sumário
+## Contents
 
-- [Em resumo](#em-resumo)
-- [O que o Pulso lê](#o-que-o-pulso-lê)
-- [O que o Pulso nunca lê](#o-que-o-pulso-nunca-lê)
-- [O que o Pulso grava](#o-que-o-pulso-grava)
-- [Programas que o Pulso executa](#programas-que-o-pulso-executa)
-- [O que aparece na tela e nas notificações](#o-que-aparece-na-tela-e-nas-notificações)
-- [Como remover tudo](#como-remover-tudo)
+- [In short](#in-short)
+- [What Pulso reads](#what-pulso-reads)
+- [What Pulso never reads](#what-pulso-never-reads)
+- [What Pulso writes](#what-pulso-writes)
+- [Programs Pulso runs](#programs-pulso-runs)
+- [What appears on screen and in notifications](#what-appears-on-screen-and-in-notifications)
+- [How to remove everything](#how-to-remove-everything)
 
-## Em resumo
+## In short
 
-- **Sem internet.** O Pulso não faz nenhuma conexão de rede: não tem telemetria, análise de uso, atualização automática nem relatório de erros. A janela roda com uma política de segurança (CSP) que bloqueia qualquer endereço externo.
-- **Só leitura dos históricos.** As conversas dos agentes são lidas, nunca alteradas.
-- **Nada fora da pasta do app sem o seu clique.** Fora da pasta do próprio Pulso, só há gravações em três casos: quando você liga uma integração, quando liga "Iniciar com o sistema" e, no Windows, no registro das notificações.
-- **Tudo reversível.** Cada alteração tem um "desligar" na interface e um passo manual descrito abaixo.
+- **No internet.** Pulso makes no network connections: it has no telemetry, usage analytics, automatic updates or error reporting. The window runs with a security policy (CSP) that blocks any external address.
+- **Histories are read-only.** The agents' conversations are read, never changed.
+- **Nothing outside the app folder without your click.** Outside Pulso's own folder, there are writes in only three cases: when you turn on an integration, when you turn on "Start at login" and, on Windows, in the notification registry entry.
+- **Everything is reversible.** Each change has a way to turn it off in the interface and a manual step described below.
 
-## O que o Pulso lê
+## What Pulso reads
 
-As pastas abaixo são procuradas em três lugares: na sua pasta pessoal, nas distros do WSL que já estiverem ligadas e nas pastas que você adicionar em Preferências → Suas IAs. As variáveis `CLAUDE_CONFIG_DIR`, `CODEX_HOME` e `GEMINI_CLI_HOME` mudam onde fica cada pasta.
+The folders below are looked for in three places: in your home folder, in the WSL distros that are already running and in the folders you add under Preferences → Your AI tools. The `CLAUDE_CONFIG_DIR`, `CODEX_HOME` and `GEMINI_CLI_HOME` variables change where each folder is.
 
-| Caminho | Para quê | Com que frequência |
+| Path | What for | How often |
 | --- | --- | --- |
-| `~/.claude/projects/**/*.jsonl` | Tokens, estado e trecho das sessões do Claude Code | A lista de arquivos a cada 8 s; só o conteúdo novo a cada 2,5 s |
-| `~/.claude/sessions/*.json` | Saber quais sessões do Claude estão abertas (`sessionId`, `pid`, `status`) | A cada 2,5 s |
-| `~/.codex/sessions/**/*.jsonl` | Tokens, limites e estado das sessões do Codex | Como no Claude |
-| `~/.gemini/tmp/*/chats/session-*.json` | Tokens e estado das sessões do Gemini CLI | Como no Claude |
-| `~/.claude/pulso/limits.json` | Limites do Claude (só com a integração ligada) | A cada 2,5 s |
-| `~/.codex/pulso/approvals/*.json` | Pedidos de aprovação do Codex (só com a integração ligada) | A cada 2,5 s |
-| `/proc/<pid>/stat` (local ou `\\wsl.localhost\<distro>\proc\...`) | Confirmar que o processo de uma sessão ainda existe | A cada 2,5 s, só para sessões abertas |
-| `~/.claude/settings.json`, `~/.codex/hooks.json` | Saber se uma integração está ligada | Ao abrir Preferências e ao ligar/desligar |
+| `~/.claude/projects/**/*.jsonl` | Tokens, state and an excerpt of Claude Code sessions | The file list every 8 s; only new content every 2.5 s |
+| `~/.claude/sessions/*.json` | To know which Claude sessions are open (`sessionId`, `pid`, `status`) | Every 2.5 s |
+| `~/.codex/sessions/**/*.jsonl` | Tokens, limits and state of Codex sessions | Same as Claude |
+| `~/.gemini/tmp/*/chats/session-*.json` | Tokens and state of Gemini CLI sessions | Same as Claude |
+| `~/.claude/pulso/limits.json` | Claude limits (only with the integration on) | Every 2.5 s |
+| `~/.codex/pulso/approvals/*.json` | Codex approval requests (only with the integration on) | Every 2.5 s |
+| `/proc/<pid>/stat` (local or `\\wsl.localhost\<distro>\proc\...`) | To confirm that a session's process still exists | Every 2.5 s, only for open sessions |
+| `~/.claude/settings.json`, `~/.codex/hooks.json` | To know whether an integration is on | When you open Preferences and when you turn it on or off |
 
-Só entram na conta arquivos modificados nos **últimos 7 dias**, no máximo 180 por agente.
+Only files modified in the **last 7 days** are counted, at most 180 per agent.
 
-Ao rodar o **assistente** ("Procurar de novo"), o Pulso também verifica **se existem** (sem abrir) os seguintes itens:
+When you run the **setup assistant** ("Search again"), Pulso also checks **whether** the following items **exist** (without opening them):
 
-- os programas `claude`, `codex` e `gemini` no `PATH` e nas pastas de instalação comuns;
-- as extensões `anthropic.claude-code-*` e `openai.chatgpt-*` nas pastas do VS Code, Cursor e Windsurf;
-- o aplicativo de desktop do Claude;
-- arquivos que só cada agente cria, como `history.jsonl`, `config.toml` e `settings.json`.
+- the `claude`, `codex` and `gemini` programs on the `PATH` and in the common install folders;
+- the `anthropic.claude-code-*` and `openai.chatgpt-*` extensions in the VS Code, Cursor and Windsurf folders;
+- the Claude desktop app;
+- files that only each agent creates, such as `history.jsonl`, `config.toml` and `settings.json`.
 
-A lista completa está em [ARCHITECTURE.md](ARCHITECTURE.md#o-assistente-de-configuração-scan).
+The full list is in [ARCHITECTURE.md](ARCHITECTURE.md#the-setup-assistant-scan).
 
-## O que o Pulso nunca lê
+## What Pulso never reads
 
-- **Credenciais.** `.credentials.json`, `auth.json` e `oauth_creds.json` só têm a **existência** verificada pelo assistente. O conteúdo nunca é aberto.
-- **Históricos antigos.** Arquivos com mais de 7 dias são ignorados.
-- **Distros do WSL desligadas.** O Pulso nunca liga uma distro sozinho. O botão "Ligar e procurar" do assistente só aparece quando há uma distro desligada, e só roda quando você clica.
-- **Qualquer coisa na internet.**
+- **Credentials.** For `.credentials.json`, `auth.json` and `oauth_creds.json`, the setup assistant only checks that they **exist**. Their content is never opened.
+- **Old histories.** Files older than 7 days are ignored.
+- **WSL distros that are not running.** Pulso never starts a distro on its own. The setup assistant's "Start and search" button only appears when there is a stopped distro, and only runs when you click it.
+- **Anything on the internet.**
 
-## O que o Pulso grava
+## What Pulso writes
 
-### Sempre
+### Always
 
-| Onde | O quê |
+| Where | What |
 | --- | --- |
-| **Windows:** `%APPDATA%\io.pulsodesktop.app\settings.json`<br>**Linux:** `~/.config/io.pulsodesktop.app/settings.json` | Suas preferências (permissão `0600`). As chaves estão em [ARCHITECTURE.md](ARCHITECTURE.md#preferências-e-arquivos-do-próprio-pulso). As pastas que você adicionou ficam aqui. |
-| **Windows:** `%LOCALAPPDATA%\io.pulsodesktop.app\bridges\`<br>**Linux:** `~/.local/share/io.pulsodesktop.app/bridges/` | As cópias da ponte, extraídas do executável para serem instaladas pelas integrações. |
-| **Windows:** `%LOCALAPPDATA%\io.pulsodesktop.app\EBWebView\` | Cache do WebView2, criado pelo próprio Windows para desenhar a janela. |
-| **Windows:** `HKCU\Software\Classes\AppUserModelId\io.pulsodesktop.app` | Nome e ícone usados pelo Windows nas notificações. Não precisa de administrador. |
+| **Windows:** `%APPDATA%\io.pulsodesktop.app\settings.json`<br>**Linux:** `~/.config/io.pulsodesktop.app/settings.json` | Your preferences (permission `0600`). The keys are listed in [ARCHITECTURE.md](ARCHITECTURE.md#preferences-and-pulsos-own-files). The folders you added are stored here. |
+| **Windows:** `%LOCALAPPDATA%\io.pulsodesktop.app\bridges\`<br>**Linux:** `~/.local/share/io.pulsodesktop.app/bridges/` | The copies of the bridge, extracted from the executable so the integrations can install them. |
+| **Windows:** `%LOCALAPPDATA%\io.pulsodesktop.app\EBWebView\` | WebView2 cache, created by Windows itself to draw the window. |
+| **Windows:** `HKCU\Software\Classes\AppUserModelId\io.pulsodesktop.app` | Name and icon Windows uses in notifications. Does not need administrator rights. |
 
-### Só se você ligar "Iniciar com o sistema"
+### Only if you turn on "Start at login"
 
-| Sistema | Onde |
+| System | Where |
 | --- | --- |
-| Windows | Valor `Pulso` em `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, com `"<caminho do Pulso.exe>" --autostart` |
-| Linux | `~/.config/autostart/pulso.desktop` (ou `$XDG_CONFIG_HOME/autostart/`) |
+| Windows | `Pulso` value in `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, with `"<path to Pulso.exe>" --autostart` |
+| Linux | `~/.config/autostart/pulso.desktop` (or `$XDG_CONFIG_HOME/autostart/`) |
 
-Desligar a opção apaga o valor ou o arquivo.
+Turning the option off deletes the value or the file.
 
-### Só se você ativar "Limites do Claude Code"
+### Only if you enable "Claude Code limits"
 
-A integração é instalada na pasta do Claude que você mais usa, por exemplo a do Windows ou a do Ubuntu. A interface mostra qual foi.
+The integration is installed in the Claude folder you use the most, for example the Windows one or the Ubuntu one. The interface shows which one it was.
 
-| Onde | O quê |
+| Where | What |
 | --- | --- |
-| `~/.claude/pulso/pulso-bridge` (ou `.exe`) | A ponte, com permissão `0700` |
-| `~/.claude/pulso/statusline.json` | Cópia da barra de status que você tinha antes |
-| `~/.claude/settings.json` → `statusLine` | Passa a apontar para a ponte |
-| `~/.claude/pulso/limits.json` | Gravado pela ponte a cada atualização da barra de status: só os percentuais e horários de reinício de `five_hour`, `seven_day` e `spend_limit` |
+| `~/.claude/pulso/pulso-bridge` (or `.exe`) | The bridge, with permission `0700` |
+| `~/.claude/pulso/statusline.json` | A copy of the status line you had before |
+| `~/.claude/settings.json` → `statusLine` | Now points to the bridge |
+| `~/.claude/pulso/limits.json` | Written by the bridge on each status line update: only the percentages and reset times of `five_hour`, `seven_day` and `spend_limit` |
 
-A ponte recebe do Claude Code o mesmo JSON que qualquer barra de status recebe. Ela **guarda só os limites** e repassa a entrada, sem mudanças, para a barra de status que você já tinha.
+The bridge receives from Claude Code the same JSON any status line receives. It **keeps only the limits** and passes the input, unchanged, to the status line you already had.
 
-Ao **desativar**, a barra de status original é restaurada e o `limits.json` é apagado.
+When you **disable** it, the original status line is restored and `limits.json` is deleted.
 
-### Só se você ativar "Aprovações do Codex"
+### Only if you enable "Codex approvals"
 
-| Onde | O quê |
+| Where | What |
 | --- | --- |
-| `~/.codex/pulso/pulso-bridge` (ou `.exe`) | A ponte, com permissão `0700` |
-| `~/.codex/hooks.json` → `hooks.PermissionRequest` | Uma entrada com `statusMessage: "Pulso"` |
-| `~/.codex/pulso/approvals/<hash>.json` | Um arquivo por sessão aguardando aprovação |
+| `~/.codex/pulso/pulso-bridge` (or `.exe`) | The bridge, with permission `0700` |
+| `~/.codex/hooks.json` → `hooks.PermissionRequest` | One entry with `statusMessage: "Pulso"` |
+| `~/.codex/pulso/approvals/<hash>.json` | One file per session waiting for approval |
 
-Cada arquivo de aprovação guarda:
+Each approval file stores:
 
-- o id da sessão e o id do turno;
-- o horário;
-- **só o nome final** da pasta do projeto (por exemplo, `loja-online`, e não `/home/ana/trabalho/loja-online`);
-- até 700 caracteres da descrição do pedido.
+- the session id and the turn id;
+- the time;
+- **only the last name** of the project folder (for example, `online-store`, not `/home/ana/work/online-store`);
+- up to 700 characters of the request description.
 
-O nome do arquivo é o SHA-256 do id da sessão.
+The file name is the SHA-256 of the session id.
 
-Ao **desativar**, só a entrada do Pulso é removida do `hooks.json`. Seus outros hooks continuam lá.
+When you **disable** it, only the Pulso entry is removed from `hooks.json`. Your other hooks stay there.
 
-### Cuidados ao alterar arquivos de configuração
+### Safeguards when changing configuration files
 
-- O arquivo é lido de novo **logo antes** de ser gravado. Se ele mudou nesse intervalo, a gravação é cancelada e você vê uma mensagem.
-- A permissão original do arquivo é mantida.
-- Se a sua barra de status do Claude não for um comando, a integração se recusa a substituí-la.
+- The file is read again **right before** it is written. If it changed in the meantime, the write is canceled and you see a message.
+- The file's original permission is kept.
+- If your Claude status line is not a command, the integration refuses to replace it.
 
-## Programas que o Pulso executa
+## Programs Pulso runs
 
-Todos rodam sem abrir janela e com tempo limite. Nenhum deles acessa a rede.
+All of them run without opening a window and with a time limit. None of them accesses the network.
 
-| Programa | Quando | Para quê |
+| Program | When | What for |
 | --- | --- | --- |
-| `wsl.exe --list --running --quiet` | Windows, a cada 60 s | Saber quais distros estão ligadas, sem ligar nenhuma |
-| `wsl.exe --list --quiet` | Windows, ao rodar o assistente | Saber quais distros existem |
-| `wsl.exe -d <distro> --exec true` | **Só quando você clica** em "Ligar e procurar" | Ligar a distro escolhida |
-| `wsl.exe -d <distro> --exec chmod 700 <ponte>` | Ao ativar uma integração dentro do WSL | Tornar a ponte executável |
-| `reg.exe` | Windows, ao ligar ou desligar "Iniciar com o sistema" e ao registrar as notificações | Gravar as chaves listadas acima |
-| `pulso-bridge` | Chamada pelo **Claude Code** ou pelo **Codex**, não pelo Pulso | Gravar os limites ou o pedido de aprovação |
+| `wsl.exe --list --running --quiet` | Windows, every 60 s | To know which distros are running, without starting any |
+| `wsl.exe --list --quiet` | Windows, when the setup assistant runs | To know which distros exist |
+| `wsl.exe -d <distro> --exec true` | **Only when you click** "Start and search" | To start the chosen distro |
+| `wsl.exe -d <distro> --exec chmod 700 <bridge>` | When you enable an integration inside WSL | To make the bridge executable |
+| `reg.exe` | Windows, when you turn "Start at login" on or off and when notifications are registered | To write the keys listed above |
+| `pulso-bridge` | Called by **Claude Code** or **Codex**, not by Pulso | To save the limits or the approval request |
 
-## O que aparece na tela e nas notificações
+## What appears on screen and in notifications
 
-- **Janela:** o nome do projeto (a pasta) e um trecho da última mensagem de cada sessão. Com **Ocultar projetos** ligado, esses textos são apagados antes de chegarem à janela.
-- **Notificações do sistema:** só o estado ("Sessão aguardando", "Resposta concluída" ou "A sessão encontrou um erro") e o nome do agente. **Nunca** o conteúdo da conversa nem o nome do projeto.
-- **Dica da bandeja:** só a quantidade de sessões aguardando.
+- **Window:** the project name (the folder) and an excerpt of the last message of each session. With **Hide projects** on, these texts are erased before they reach the window.
+- **System notifications:** only the state ("Session waiting", "Response complete" or "The session hit an error") and the agent's name. **Never** the conversation content or the project name.
+- **Tray tooltip:** only the number of sessions waiting.
 
-## Como remover tudo
+## How to remove everything
 
-### 1. Pela interface (recomendado)
+### 1. From the interface (recommended)
 
-1. Abra **Preferências**.
-2. Em **Integrações**, clique em **Desativar** em cada integração que estiver ligada. Isso restaura a barra de status do Claude, remove o hook do Codex e apaga o `limits.json`.
-3. Desligue **Iniciar com o sistema**.
-4. Clique em **Sair do Pulso**.
-5. Apague o `Pulso.exe` ou o AppImage. Se instalou o `.deb`, rode `sudo apt remove pulso`.
+1. Open **Preferences**.
+2. Under **Integrations**, click **Disable** on each integration that is on. This restores the Claude status line, removes the Codex hook and deletes `limits.json`.
+3. Turn off **Start at login**.
+4. Click **Quit Pulso**.
+5. Delete `Pulso.exe` or the AppImage. If you installed the `.deb`, run `sudo apt remove pulso`.
 
-### 2. Arquivos que sobram
+### 2. Leftover files
 
-Depois do passo 1, ainda ficam as pastas da ponte e as preferências. Para apagá-las:
+After step 1, the bridge folders and the preferences are still there. To delete them:
 
 **Windows (PowerShell):**
 
@@ -154,7 +154,7 @@ reg delete "HKCU\Software\Classes\AppUserModelId\io.pulsodesktop.app" /f
 reg delete "HKCU\Software\Microsoft\Windows\CurrentVersion\Run" /v Pulso /f
 ```
 
-**Linux (e cada distro do WSL onde você ativou uma integração):**
+**Linux (and each WSL distro where you enabled an integration):**
 
 ```bash
 rm -rf ~/.config/io.pulsodesktop.app ~/.local/share/io.pulsodesktop.app
@@ -163,9 +163,9 @@ rm -f ~/.config/autostart/pulso.desktop
 ```
 
 > [!WARNING]
-> **Apague as pastas `pulso` só depois de desativar as integrações.** Se você apagar `~/.claude/pulso` com a integração ainda ligada, o Claude Code vai tentar rodar uma ponte que não existe e a barra de status fica vazia. Para corrigir à mão:
+> **Delete the `pulso` folders only after disabling the integrations.** If you delete `~/.claude/pulso` while the integration is still on, Claude Code will try to run a bridge that does not exist and the status line stays empty. To fix it by hand:
 >
-> - **Claude Code:** em `~/.claude/settings.json`, remova a chave `statusLine` ou coloque de volta a sua barra de status antiga.
-> - **Codex:** em `~/.codex/hooks.json`, remova de `hooks.PermissionRequest` a entrada com `"statusMessage": "Pulso"`.
+> - **Claude Code:** in `~/.claude/settings.json`, remove the `statusLine` key or put your old status line back.
+> - **Codex:** in `~/.codex/hooks.json`, remove from `hooks.PermissionRequest` the entry with `"statusMessage": "Pulso"`.
 
-Se você usou `CLAUDE_CONFIG_DIR` ou `CODEX_HOME`, troque `~/.claude` e `~/.codex` pelos caminhos dessas variáveis.
+If you used `CLAUDE_CONFIG_DIR` or `CODEX_HOME`, replace `~/.claude` and `~/.codex` with the paths in those variables.

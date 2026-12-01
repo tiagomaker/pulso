@@ -1,41 +1,41 @@
-# Compilar o Pulso
+# Building Pulso
 
-Este guia vai do clone do repositório até o `Pulso.exe`, o AppImage e o `.deb`. Ele também mostra como rodar os testes e as mesmas verificações da CI.
+This guide goes from cloning the repository to `Pulso.exe`, the AppImage and the `.deb`. It also shows how to run the tests and the same checks as CI.
 
-## Sumário
+## Contents
 
-- [Visão geral](#visão-geral)
-- [Requisitos](#requisitos)
-- [1. A ponte (Go)](#1-a-ponte-go)
-- [2. Rodar em modo de desenvolvimento](#2-rodar-em-modo-de-desenvolvimento)
-- [3. Testes e verificações](#3-testes-e-verificações)
-- [4. Gerar o Pulso.exe (Windows)](#4-gerar-o-pulsoexe-windows)
-- [5. Gerar o AppImage e o .deb (Linux)](#5-gerar-o-appimage-e-o-deb-linux)
-- [6. Capturas de tela da documentação](#6-capturas-de-tela-da-documentação)
-- [Executáveis oficiais](#executáveis-oficiais)
-- [Problemas comuns](#problemas-comuns)
+- [Overview](#overview)
+- [Requirements](#requirements)
+- [1. The bridge (Go)](#1-the-bridge-go)
+- [2. Run in development mode](#2-run-in-development-mode)
+- [3. Tests and checks](#3-tests-and-checks)
+- [4. Build Pulso.exe (Windows)](#4-build-pulsoexe-windows)
+- [5. Build the AppImage and .deb (Linux)](#5-build-the-appimage-and-deb-linux)
+- [6. Documentation screenshots](#6-documentation-screenshots)
+- [Official executables](#official-executables)
+- [Common problems](#common-problems)
 
-## Visão geral
+## Overview
 
-| Parte | Linguagem | Onde | O que vira |
+| Part | Language | Where | What it becomes |
 | --- | --- | --- | --- |
-| Núcleo | Rust | `core/` (crate `pulso-core`) | Biblioteca: leitura dos logs, estado das sessões, integrações e assistente |
-| App | Rust + Tauri 2 | `src-tauri/` (crate `pulso`) | O executável, com janela, bandeja, notificações e modos |
-| Interface | HTML, CSS e JS puros | `src/ui/` | Embutida no executável. Não tem bundler nem `npm install` |
-| Ponte | Go | `bridge/` | `pulso-bridge`, embutida no executável com `include_bytes!` |
-| Scripts | Node e Bash | `scripts/` | Build da ponte, empacotamento e capturas de tela |
+| Core | Rust | `core/` (`pulso-core` crate) | Library: log reading, session state, integrations and setup assistant |
+| App | Rust + Tauri 2 | `src-tauri/` (`pulso` crate) | The executable, with window, tray, notifications and modes |
+| Interface | Plain HTML, CSS and JS | `src/ui/` | Embedded in the executable. No bundler and no `npm install` |
+| Bridge | Go | `bridge/` | `pulso-bridge`, embedded in the executable with `include_bytes!` |
+| Scripts | Node and Bash | `scripts/` | Bridge build, packaging and screenshots |
 
 > [!IMPORTANT]
-> O executável embute a ponte do Linux e, no Windows, também a do Windows. Assim ele consegue instalar integrações tanto no Windows quanto dentro do WSL. Por isso **compile a ponte antes de qualquer `cargo build`, `cargo test` ou `cargo clippy`**. Sem ela, a compilação de `src-tauri` falha com `couldn't read .../pulso-bridge`.
+> The executable embeds the Linux bridge and, on Windows, the Windows one too. That way it can install integrations both on Windows and inside WSL. So **compile the bridge before any `cargo build`, `cargo test` or `cargo clippy`**. Without it, the `src-tauri` build fails with `couldn't read .../pulso-bridge`.
 
-## Requisitos
+## Requirements
 
-| Ferramenta | Versão | Para quê |
+| Tool | Version | What for |
 | --- | --- | --- |
-| [Rust](https://rustup.rs) | stable (testado com 1.99) | Núcleo e app |
+| [Rust](https://rustup.rs) | stable (tested with 1.99) | Core and app |
 | [Tauri CLI](https://v2.tauri.app/reference/cli/) | 2.x (`cargo install tauri-cli --version "^2" --locked`) | `cargo tauri dev`/`build` |
-| [Go](https://go.dev/dl/) | 1.22 ou mais novo | A ponte |
-| [Node.js](https://nodejs.org) | 18 ou mais novo | Scripts de build. Não há dependências npm |
+| [Go](https://go.dev/dl/) | 1.22 or newer | The bridge |
+| [Node.js](https://nodejs.org) | 18 or newer | Build scripts. There are no npm dependencies |
 
 ### Linux (Debian/Ubuntu)
 
@@ -44,57 +44,57 @@ sudo apt install build-essential curl file pkg-config patchelf \
   libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev libxdo-dev
 ```
 
-Para outras distribuições, veja os [pré-requisitos do Tauri](https://v2.tauri.app/start/prerequisites/#linux).
+For other distributions, see the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/#linux).
 
 ### Windows
 
-- [Microsoft C++ Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) com a carga "Desenvolvimento para desktop com C++".
-- WebView2: já vem com o Windows 10 (atualizado) e o Windows 11.
+- [Microsoft C++ Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) with the "Desktop development with C++" workload.
+- WebView2: already included with Windows 10 (updated) and Windows 11.
 
-### Para gerar o .exe a partir do Linux/WSL (opcional)
+### To build the .exe from Linux/WSL (optional)
 
 ```bash
 rustup target add x86_64-pc-windows-msvc
 cargo install cargo-xwin --locked
 ```
 
-Você também precisa do `llvm-rc` no `PATH`, que compila os recursos do Windows (ícone e manifesto). Ele vem no pacote `llvm` da sua distribuição ou no [llvm-mingw](https://github.com/mstorsjo/llvm-mingw/releases). O `scripts/build-windows.sh` procura sozinho em `~/toolchains/llvm-mingw*/`.
+You also need `llvm-rc` on the `PATH`, which compiles the Windows resources (icon and manifest). It comes in your distribution's `llvm` package or in [llvm-mingw](https://github.com/mstorsjo/llvm-mingw/releases). `scripts/build-windows.sh` looks in `~/toolchains/llvm-mingw*/` on its own.
 
-## 1. A ponte (Go)
+## 1. The bridge (Go)
 
 ```bash
 npm run bridge -- linux-x64 win32-x64
-# o mesmo que: node scripts/build-bridge.cjs linux-x64 win32-x64
+# same as: node scripts/build-bridge.cjs linux-x64 win32-x64
 ```
 
-Os executáveis vão para estes caminhos:
+The executables go to these paths:
 
-| Alvo | Saída |
+| Target | Output |
 | --- | --- |
 | `linux-x64` | `.build/linux-x64/pulso-bridge` |
 | `win32-x64` | `.build/win32-x64/pulso-bridge.exe` |
 
-A compilação usa `CGO_ENABLED=0`, `-trimpath` e `-ldflags="-s -w"`. O resultado é um binário estático, sem caminhos da sua máquina e sem símbolos de depuração. A ponte só usa a biblioteca padrão do Go.
+The build uses `CGO_ENABLED=0`, `-trimpath` and `-ldflags="-s -w"`. The result is a static binary, with no paths from your machine and no debug symbols. The bridge uses only the Go standard library.
 
-Sem argumentos, o script compila só para a plataforma atual.
+With no arguments, the script compiles only for the current platform.
 
-## 2. Rodar em modo de desenvolvimento
+## 2. Run in development mode
 
 ```bash
 npm start
-# o mesmo que: cargo tauri dev
+# same as: cargo tauri dev
 ```
 
-Edite os arquivos em `src/ui/` e recarregue a janela. Mudanças em Rust recompilam sozinhas.
+Edit the files in `src/ui/` and reload the window. Rust changes recompile on their own.
 
-O app de desenvolvimento usa **as mesmas preferências** do app instalado: o identificador `io.pulsodesktop.app` é o mesmo. Se você não quer mexer nas suas preferências reais, faça uma cópia antes:
+The development app uses **the same preferences** as the installed app: the `io.pulsodesktop.app` identifier is the same. If you don't want to touch your real preferences, make a copy first:
 
 - Windows: `%APPDATA%\io.pulsodesktop.app\settings.json`
 - Linux: `~/.config/io.pulsodesktop.app/settings.json`
 
-## 3. Testes e verificações
+## 3. Tests and checks
 
-Estas são as mesmas verificações que a [CI](../.github/workflows/ci.yml) roda em cada pull request:
+These are the same checks that [CI](../.github/workflows/ci.yml) runs on every pull request:
 
 ```bash
 cargo fmt --all --check
@@ -103,70 +103,70 @@ cargo test --workspace
 (cd bridge && go vet ./...)
 ```
 
-Os testes ficam em dois lugares:
+The tests live in two places:
 
-- **`core/tests/`:** testes de integração do núcleo.
-  - `scan.rs`: o assistente.
-  - `sources.rs`: pastas, WSL e várias fontes.
-  - `monitor.rs`: leitura incremental e estados.
-  - `integrations.rs`: instalar e desinstalar as integrações sem estragar a configuração existente.
-- **Módulos (`#[cfg(test)]`):** leitores de log (`readers.rs`), utilitários de valores JSON (`js.rs`) e autostart.
+- **`core/tests/`:** integration tests for the core.
+  - `scan.rs`: the setup assistant.
+  - `sources.rs`: folders, WSL and multiple sources.
+  - `monitor.rs`: incremental reading and states.
+  - `integrations.rs`: installing and uninstalling the integrations without damaging the existing configuration.
+- **Modules (`#[cfg(test)]`):** log readers (`readers.rs`), JSON value utilities (`js.rs`) and autostart.
 
-Todos rodam em pastas temporárias e **não tocam** nos seus arquivos reais de `~/.claude`, `~/.codex` ou `~/.gemini`.
+All of them run in temporary folders and **do not touch** your real files in `~/.claude`, `~/.codex` or `~/.gemini`.
 
-## 4. Gerar o Pulso.exe (Windows)
+## 4. Build Pulso.exe (Windows)
 
-### No Windows
+### On Windows
 
 ```powershell
 node scripts\build-bridge.cjs linux-x64 win32-x64
 cargo build --release --target x86_64-pc-windows-msvc -p pulso --features custom-protocol
-# resultado: target\x86_64-pc-windows-msvc\release\pulso.exe
+# result: target\x86_64-pc-windows-msvc\release\pulso.exe
 ```
 
-### No Linux ou WSL (cross-compilação)
+### On Linux or WSL (cross-compilation)
 
 ```bash
 npm run dist:win
-# resultado: dist/Pulso.exe
+# result: dist/Pulso.exe
 ```
 
-O script `scripts/build-windows.sh` faz três coisas:
+The `scripts/build-windows.sh` script does three things:
 
-1. compila as pontes, se ainda não existirem;
-2. roda `cargo xwin build --release --target x86_64-pc-windows-msvc -p pulso --features custom-protocol`, acrescentando o `ucrt.lib` que o `lld-link` exige;
-3. copia o resultado para `dist/Pulso.exe`.
+1. compiles the bridges, if they don't exist yet;
+2. runs `cargo xwin build --release --target x86_64-pc-windows-msvc -p pulso --features custom-protocol`, adding the `ucrt.lib` that `lld-link` requires;
+3. copies the result to `dist/Pulso.exe`.
 
-O `.cargo/config.toml` liga o `+crt-static`. Com isso, o runtime do Visual C++ fica **dentro** do executável e o `.exe` roda em qualquer Windows 10 ou 11 sem instalar nada. O aviso `LNK4099` (PDB não encontrado) pode ser ignorado.
+`.cargo/config.toml` turns on `+crt-static`. With it, the Visual C++ runtime goes **inside** the executable and the `.exe` runs on any Windows 10 or 11 without installing anything. The `LNK4099` warning (PDB not found) can be ignored.
 
-No Windows, o `--target` é importante: sem ele, a CRT estática também vale para os build scripts das dependências.
+On Windows, `--target` is important: without it, the static CRT also applies to the build scripts of the dependencies.
 
 > [!NOTE]
-> `--features custom-protocol` é o que faz o executável usar a interface embutida em vez de um servidor de desenvolvimento. O `cargo tauri build` liga essa opção sozinho; com `cargo build`, ligue à mão.
+> `--features custom-protocol` is what makes the executable use the embedded interface instead of a development server. `cargo tauri build` turns this option on by itself; with `cargo build`, turn it on by hand.
 
-## 5. Gerar o AppImage e o .deb (Linux)
+## 5. Build the AppImage and .deb (Linux)
 
 ```bash
 npm run dist:linux
 ```
 
-Os arquivos ficam em:
+The files are in:
 
-- `target/release/bundle/deb/Pulso_<versão>_amd64.deb`
-- `target/release/bundle/appimage/Pulso_<versão>_amd64.AppImage`
+- `target/release/bundle/deb/Pulso_<version>_amd64.deb`
+- `target/release/bundle/appimage/Pulso_<version>_amd64.AppImage`
 
-O script `scripts/build-linux.sh` corrige uma falha conhecida do empacotamento do Tauri. Os passos são estes:
+The `scripts/build-linux.sh` script fixes a known flaw in Tauri's packaging. These are the steps:
 
-1. `cargo tauri build --bundles deb` gera o binário e o `.deb`.
-2. `cargo tauri bundle --bundles appimage` gera o AppDir com o `linuxdeploy`.
-3. O `linuxdeploy` **não copia** os processos auxiliares do WebKitGTK (`WebKitWebProcess`, `WebKitNetworkProcess` e os injected bundles). Sem eles a janela não abre. O script copia esses arquivos para `usr/lib/x86_64-linux-gnu/webkit2gtk-4.1/` e ajusta o `rpath` com `patchelf`.
-4. O AppDir corrigido é reempacotado com o `linuxdeploy-plugin-appimage`.
+1. `cargo tauri build --bundles deb` produces the binary and the `.deb`.
+2. `cargo tauri bundle --bundles appimage` produces the AppDir with `linuxdeploy`.
+3. `linuxdeploy` **does not copy** the WebKitGTK helper processes (`WebKitWebProcess`, `WebKitNetworkProcess` and the injected bundles). Without them the window does not open. The script copies these files to `usr/lib/x86_64-linux-gnu/webkit2gtk-4.1/` and adjusts the `rpath` with `patchelf`.
+4. The fixed AppDir is repackaged with `linuxdeploy-plugin-appimage`.
 
-Se as bibliotecas de desenvolvimento não estão instaladas no sistema, mas num prefixo local, o script aceita um `.build/linux-deps/env.sh` com `PKG_CONFIG`, `PKG_CONFIG_PATH` e `LD_LIBRARY_PATH`. Nesse caso ele também cria um *shim* do `pkgconf`, para que o `linuxdeploy` encontre as bibliotecas GTK em `/usr`. Quem instalou os pacotes com `apt` não precisa de nada disso.
+If the development libraries are not installed on the system but in a local prefix instead, the script accepts a `.build/linux-deps/env.sh` with `PKG_CONFIG`, `PKG_CONFIG_PATH` and `LD_LIBRARY_PATH`. In that case it also creates a `pkgconf` *shim*, so that `linuxdeploy` finds the GTK libraries in `/usr`. If you installed the packages with `apt`, you need none of this.
 
-## 6. Capturas de tela da documentação
+## 6. Documentation screenshots
 
-As imagens em `docs/screenshots/` são geradas com **dados fictícios**. A interface roda num Chromium headless com uma API simulada, então nenhum log real é lido.
+The images in `docs/screenshots/` are generated with **fictitious data**. The interface runs in a headless Chromium with a simulated API, so no real log is read.
 
 ```bash
 npm install --no-save playwright-core
@@ -174,35 +174,35 @@ npx playwright-core install chromium
 node scripts/screenshots.cjs
 ```
 
-O script aceita duas variáveis de ambiente para usar instalações que você já tem:
+The script accepts two environment variables for using installations you already have:
 
-- `PLAYWRIGHT_CORE`: caminho para o `playwright-core`;
-- `CHROMIUM`: caminho para o executável do Chrome ou Chromium.
+- `PLAYWRIGHT_CORE`: path to `playwright-core`;
+- `CHROMIUM`: path to the Chrome or Chromium executable.
 
-Se você mudar a interface, gere as capturas de novo no mesmo pull request.
+If you change the interface, regenerate the screenshots in the same pull request.
 
-## Executáveis oficiais
+## Official executables
 
-Os arquivos da [página de versões](https://github.com/tiagomaker/pulso/releases) **não** são gerados na máquina de ninguém. Quem gera é o workflow [`release.yml`](../.github/workflows/release.yml), no GitHub Actions:
+The files on the [releases page](https://github.com/tiagomaker/pulso/releases) are **not** built on anyone's machine. They are built by the [`release.yml`](../.github/workflows/release.yml) workflow, on GitHub Actions:
 
-| Arquivo | Runner | Comando |
+| File | Runner | Command |
 | --- | --- | --- |
-| `Pulso.exe` | `windows-2022` | `cargo build --release --locked --target x86_64-pc-windows-msvc -p pulso --features custom-protocol` (compilação nativa, sem `cargo-xwin`) |
-| AppImage e `.deb` | `ubuntu-22.04` | `scripts/build-linux.sh` |
+| `Pulso.exe` | `windows-2022` | `cargo build --release --locked --target x86_64-pc-windows-msvc -p pulso --features custom-protocol` (native build, without `cargo-xwin`) |
+| AppImage and `.deb` | `ubuntu-22.04` | `scripts/build-linux.sh` |
 
-O Linux usa o Ubuntu 22.04 de propósito. Um binário só roda em distros com a glibc igual ou mais nova que a do lugar onde foi compilado, e a do 22.04 (2.35) é mais antiga que a das versões atuais.
+Linux uses Ubuntu 22.04 on purpose. A binary only runs on distros with a glibc equal to or newer than the one where it was compiled, and the one in 22.04 (2.35) is older than the one in current releases.
 
-Uma compilação local serve para desenvolver e testar. Ela embute caminhos da sua máquina, como o da pasta `~/.cargo/registry`, nas mensagens de erro do executável. Por isso ela não deve ser distribuída.
+A local build is fine for developing and testing. It embeds paths from your machine, such as that of the `~/.cargo/registry` folder, in the executable's error messages. That is why it should not be distributed.
 
-Para testar o empacotamento sem criar um release, rode o workflow à mão em **Actions → Release → Run workflow**. Os arquivos ficam como artefatos da execução.
+To test packaging without creating a release, run the workflow by hand under **Actions → Release → Run workflow**. The files are kept as artifacts of the run.
 
-## Problemas comuns
+## Common problems
 
-| Sintoma | Causa | Solução |
+| Symptom | Cause | Solution |
 | --- | --- | --- |
-| `couldn't read .../.build/linux-x64/pulso-bridge` | A ponte não foi compilada | `npm run bridge -- linux-x64 win32-x64` |
-| `go: command not found` | Go fora do `PATH` | Instale o Go 1.22+ ou ajuste o `PATH` |
-| `Package webkit2gtk-4.1 was not found` | Faltam bibliotecas de desenvolvimento | Instale os pacotes da seção [Linux](#linux-debianubuntu) |
-| `llvm-rc not found` ao gerar o `.exe` no Linux | Falta o compilador de recursos | Instale o `llvm` ou o llvm-mingw |
-| AppImage abre e fecha sem janela | Faltam os processos auxiliares do WebKit | Use `npm run dist:linux` em vez de só `cargo tauri build` |
-| Janela em branco no Windows | WebView2 ausente ou desatualizado | Instale o [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) |
+| `couldn't read .../.build/linux-x64/pulso-bridge` | The bridge was not compiled | `npm run bridge -- linux-x64 win32-x64` |
+| `go: command not found` | Go is not on the `PATH` | Install Go 1.22+ or adjust the `PATH` |
+| `Package webkit2gtk-4.1 was not found` | Development libraries are missing | Install the packages in the [Linux](#linux-debianubuntu) section |
+| `llvm-rc not found` when building the `.exe` on Linux | The resource compiler is missing | Install `llvm` or llvm-mingw |
+| AppImage opens and closes with no window | The WebKit helper processes are missing | Use `npm run dist:linux` instead of just `cargo tauri build` |
+| Blank window on Windows | WebView2 is missing or outdated | Install the [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) |

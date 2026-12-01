@@ -5,11 +5,11 @@ const api = window.pulso;
 const agents = { claude: 'Claude Code', codex: 'Codex', gemini: 'Gemini' };
 const providerIcons = { claude: 'claude', codex: 'terminal', gemini: 'sparkle' };
 const ROTATE_MS = 6000;
-const compact = new Intl.NumberFormat('pt-BR', { notation: 'compact', maximumFractionDigits: 1 });
-const exact = new Intl.NumberFormat('pt-BR');
-const hour = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' });
-const date = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit' });
-const fullDate = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'medium', timeStyle: 'short' });
+const compact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 });
+const exact = new Intl.NumberFormat('en-US');
+const hour = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' });
+const date = new Intl.DateTimeFormat('en-US', { day: '2-digit', month: '2-digit' });
+const fullDate = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short' });
 const state = { snapshot: null, preferences: { pinned: true, notifications: true, private: false, discreet: false, taskbar: false, autostart: false,
     discreetCards: Object.keys(agents) },
   integrationStatus: { supported: false, claude: false, codex: false }, problem: false };
@@ -48,28 +48,28 @@ function icon(name) {
 }
 
 function labelFor(row) {
-  if (row.kind === 'waiting') return { approval: 'Aguardando aprovação', input: 'Aguardando resposta' }[row.reason] || 'Aguardando você';
-  return { done: 'Resposta concluída', working: 'Em andamento', error: 'Erro na sessão', stopped: 'Sessão interrompida' }[row.kind];
+  if (row.kind === 'waiting') return { approval: 'Waiting for approval', input: 'Waiting for a reply' }[row.reason] || 'Waiting for you';
+  return { done: 'Response complete', working: 'In progress', error: 'Session error', stopped: 'Session interrupted' }[row.kind];
 }
 
 function descriptionFor(row) {
-  if (row.kind === 'waiting') return row.reason === 'approval' ? 'Abra a sessão no agente para revisar o pedido.' : 'Abra a sessão no agente para responder.';
-  return { working: 'O agente está executando a tarefa.', done: 'O agente terminou de responder.',
-    error: 'Confira os detalhes na sessão do agente.', stopped: 'A execução foi interrompida.' }[row.kind];
+  if (row.kind === 'waiting') return row.reason === 'approval' ? 'Open the session in the agent to review the request.' : 'Open the session in the agent to reply.';
+  return { working: 'The agent is working on the task.', done: 'The agent finished responding.',
+    error: 'Check the details in the agent session.', stopped: 'The run was interrupted.' }[row.kind];
 }
 
 function relativeTime(at) {
   const elapsed = Math.max(0, Date.now() - at);
-  if (elapsed < 60_000) return 'agora';
+  if (elapsed < 60_000) return 'now';
   if (elapsed < 3_600_000) return `${Math.floor(elapsed / 60_000)} min`;
   if (elapsed < 86_400_000) return `${Math.floor(elapsed / 3_600_000)} h`;
   return date.format(at);
 }
 
 function quotaLabel(key, value) {
-  if (key === 'spend') return 'Gastos';
+  if (key === 'spend') return 'Spend';
   const minutes = value?.minutes ?? (key === 'short' ? 300 : 10080);
-  if (minutes >= 1440 && minutes % 1440 === 0) return `${minutes / 1440} dias`;
+  if (minutes >= 1440 && minutes % 1440 === 0) return `${minutes / 1440} days`;
   if (minutes >= 60 && minutes % 60 === 0) return `${minutes / 60} h`;
   return `${minutes} min`;
 }
@@ -85,16 +85,16 @@ function quotaLine(key, quota) {
   progress.classList.toggle('no-value', !known);
   progress.classList.toggle('warning', known && quota.percent >= 80);
   progress.classList.toggle('critical', known && quota.percent >= 95);
-  progress.setAttribute('aria-label', `${title} de limite consumido`);
+  progress.setAttribute('aria-label', `Limit used (${title})`);
   if (!known) progress.setAttribute('aria-hidden', 'true');
 
   header.append(element('span', '', title), element('span', '', known ? `${exact.format(Math.round(quota.percent))}%` : '—'));
   let reset = '\u00a0';
-  if (quota?.stale) reset = 'Aguardando dados';
+  if (quota?.stale) reset = 'Waiting for data';
   else if (quota?.resetsAt) {
     const text = date.format(quota.resetsAt) === date.format(new Date()) ? hour.format(quota.resetsAt) : date.format(quota.resetsAt);
-    reset = `Reinício ${text}`;
-    line.title = `Reinício em ${fullDate.format(quota.resetsAt)}`;
+    reset = `Resets ${text}`;
+    line.title = `Resets on ${fullDate.format(quota.resetsAt)}`;
   }
   line.append(header, progress, element('span', 'reset-label', reset));
   return line;
@@ -113,8 +113,8 @@ function providerCard(provider) {
   for (const part of parts) {
     amount.append(part.type === 'compact' ? element('small', '', part.value) : document.createTextNode(part.value));
   }
-  if (provider.found) amount.title = `${exact.format(provider.tokens)} tokens locais registrados hoje`;
-  const label = provider.partial ? 'Tokens de hoje · parcial' : provider.found ? 'Tokens de hoje' : 'Sem sessões locais';
+  if (provider.found) amount.title = `${exact.format(provider.tokens)} local tokens recorded today`;
+  const label = provider.partial ? 'Tokens today · partial' : provider.found ? 'Tokens today' : 'No local sessions';
   total.append(amount, element('span', 'token-label', label));
 
   const quota = element('div', 'quota');
@@ -125,17 +125,17 @@ function providerCard(provider) {
   card.append(heading, total, quota);
   if (!provider.windows.length) {
     if (provider.id === 'claude' && !state.integrationStatus.claude) {
-      const link = element('button', 'text-button', 'Configurar limites');
+      const link = element('button', 'text-button', 'Set up limits');
       link.id = 'claude-limits';
       link.addEventListener('click', openSettings);
       card.append(link);
     } else if (provider.id === 'gemini') {
-      const message = element('small', 'reset-label', 'Sem limites informados');
-      message.title = 'O Gemini CLI não registra cotas nos arquivos locais.';
+      const message = element('small', 'reset-label', 'No limits reported');
+      message.title = 'Gemini CLI does not record quotas in its local files.';
       card.append(message);
     } else {
-      const message = element('small', 'reset-label', 'Limites aguardam uso');
-      message.title = 'As cotas aparecem após uma resposta em uma sessão com um plano que fornece limites.';
+      const message = element('small', 'reset-label', 'Limits appear after use');
+      message.title = 'Quotas appear after a reply in a session on a plan that provides limits.';
       card.append(message);
     }
   }
@@ -156,7 +156,7 @@ function barItem(provider) {
   badge.append(icon(providerIcons[provider.id] || 'terminal'));
   const lines = element('div', 'bar-lines');
   const windows = new Map(provider.windows.map(window => [window.key, window]));
-  const tokens = provider.found ? `${compact.format(provider.tokens)} tokens hoje` : 'Sem sessões hoje';
+  const tokens = provider.found ? `${compact.format(provider.tokens)} tokens today` : 'No sessions today';
   const tips = [provider.name, tokens];
   if (windows.has('short') || windows.has('weekly')) {
     for (const key of ['short', 'weekly']) {
@@ -176,7 +176,7 @@ function barItem(provider) {
     }
   } else {
     lines.classList.add('tokens');
-    lines.append(element('strong', '', provider.found ? compact.format(provider.tokens) : '—'), element('span', 'bar-key', 'tokens hoje'));
+    lines.append(element('strong', '', provider.found ? compact.format(provider.tokens) : '—'), element('span', 'bar-key', 'tokens today'));
   }
   item.title = tips.join('\n');
   item.append(badge, lines);
@@ -230,13 +230,13 @@ function emptyState(hasSnapshot, filtered) {
   const group = element('div', 'empty');
   group.append(icon('activity'));
   if (!hasSnapshot) {
-    const text = state.problem ? 'A leitura das sessões será retomada em instantes.' : 'Lendo sessões locais…';
+    const text = state.problem ? 'Session reading will resume shortly.' : 'Reading local sessions…';
     group.append(element('p', '', text));
     return group;
   }
-  group.append(element('p', '', filtered ? 'Nenhuma sessão neste estado.' : 'Abra o Claude Code, o Codex ou o Gemini CLI para acompanhar uma sessão aqui.'));
+  group.append(element('p', '', filtered ? 'No sessions with this status.' : 'Open Claude Code, Codex or Gemini CLI to follow a session here.'));
   if (!filtered && !demo) {
-    const button = element('button', 'text-button', 'Ver demonstração');
+    const button = element('button', 'text-button', 'View demo');
     button.addEventListener('click', toggleDemo);
     group.append(button);
   }
@@ -276,7 +276,7 @@ function render() {
     $('recent-list').replaceChildren(...(recent.length ? recent.map(eventRow) : [emptyState(Boolean(display), false)]));
     const matches = filter === 'all' ? rows : rows.filter(row => row.kind === filter);
     $('full-list').replaceChildren(...(matches.length ? matches.map(eventRow) : [emptyState(Boolean(display), filter !== 'all')]));
-    $('activity-total').textContent = matches.length ? `${matches.length} ${matches.length === 1 ? 'registro' : 'registros'}` : '';
+    $('activity-total').textContent = matches.length ? `${matches.length} ${matches.length === 1 ? 'entry' : 'entries'}` : '';
     $('waiting-count').textContent = waiting ? String(waiting) : '';
     $('waiting-count').hidden = !waiting;
     if (focus) {
@@ -293,17 +293,17 @@ function render() {
 
   $('pin').setAttribute('aria-pressed', String(state.preferences.pinned));
   $('discreet').setAttribute('aria-pressed', String(discreet));
-  $('discreet').title = discreet ? 'Sair do modo discreto' : 'Modo discreto';
+  $('discreet').title = discreet ? 'Exit discreet mode' : 'Discreet mode';
   $('discreet').setAttribute('aria-label', $('discreet').title);
   $('taskbar').setAttribute('aria-pressed', String(taskbar));
   $('demo-banner').hidden = !demo;
-  $('demo-toggle').textContent = demo ? 'Voltar ao monitor' : 'Ver demonstração';
+  $('demo-toggle').textContent = demo ? 'Back to monitor' : 'View demo';
   const dot = $('connection-dot');
   const status = $('status-text');
   dot.className = `status-dot${demo ? ' demo' : state.problem ? ' warn' : display ? '' : ' off'}`;
-  status.textContent = demo ? 'Demonstração ativa' : state.problem ? 'Leitura temporariamente indisponível'
-    : display ? monitoringText() : 'Lendo sessões locais…';
-  status.title = state.snapshot ? `Última leitura às ${hour.format(state.snapshot.at)}` : '';
+  status.textContent = demo ? 'Demo active' : state.problem ? 'Reading temporarily unavailable'
+    : display ? monitoringText() : 'Reading local sessions…';
+  status.title = state.snapshot ? `Last read at ${hour.format(state.snapshot.at)}` : '';
   renderSettings();
 }
 
@@ -314,12 +314,12 @@ function wslLabels() {
 
 function monitoringText() {
   const labels = wslLabels();
-  return labels.length ? `Monitorando ${['Windows', ...labels].join(' + ')}` : 'Monitorando sessões locais';
+  return labels.length ? `Monitoring ${['Windows', ...labels].join(' + ')}` : 'Monitoring local sessions';
 }
 
 function targetText(provider) {
   const label = state.integrationStatus.targets?.[provider];
-  return label && wslLabels().length ? ` Instalação em: ${label}.` : '';
+  return label && wslLabels().length ? ` Installed in: ${label}.` : '';
 }
 
 function renderSettings() {
@@ -334,14 +334,14 @@ function renderSettings() {
   }
   for (const button of document.querySelectorAll('[data-provider]')) {
     button.disabled = integrationBusy || !state.integrationStatus.supported;
-    button.textContent = state.integrationStatus[button.dataset.provider] ? 'Desativar' : 'Ativar';
+    button.textContent = state.integrationStatus[button.dataset.provider] ? 'Disable' : 'Enable';
   }
   $('claude-integration-text').textContent = (state.integrationStatus.claude
-    ? 'Linha de status conectada. As cotas aparecem após uma resposta no terminal em planos compatíveis.'
-    : 'Usa a linha de status do Claude Code e mantém a sua linha atual.') + targetText('claude');
+    ? 'Status line connected. Quotas appear after a reply in the terminal on supported plans.'
+    : 'Uses the Claude Code status line and keeps your current one.') + targetText('claude');
   $('codex-integration-text').textContent = (state.integrationStatus.codex
-    ? 'Revise e confie no hook do Pulso em /hooks no terminal, ou em Configurações → Hooks no Codex.'
-    : 'Receba um aviso quando o Codex pedir permissão.') + targetText('codex');
+    ? 'Review and trust the Pulso hook with /hooks in the terminal, or under Settings → Hooks in Codex.'
+    : 'Get an alert when Codex asks for permission.') + targetText('codex');
 }
 
 function isDiscreet() {
@@ -369,7 +369,7 @@ function renderCarousel() {
     const dot = element('button', 'carousel-dot');
     dot.type = 'button';
     const name = card.querySelector('h3')?.textContent || '';
-    dot.setAttribute('aria-label', `Mostrar ${name}`);
+    dot.setAttribute('aria-label', `Show ${name}`);
     dot.title = name;
     dot.setAttribute('aria-pressed', String(index === slide));
     dot.addEventListener('click', () => { showSlide(index); restartCarousel(); });
@@ -474,7 +474,7 @@ function setView(next, focus = false) {
 
 function openSettings() {
   $('settings-error').hidden = state.integrationStatus.supported;
-  if (!state.integrationStatus.supported) $('settings-error').textContent = 'Conector indisponível neste pacote.';
+  if (!state.integrationStatus.supported) $('settings-error').textContent = 'Connector not available in this package.';
   if (!settings.open) settings.showModal();
 }
 
@@ -491,14 +491,14 @@ function sampleData() {
       { id: 'gemini', name: 'Gemini', found: true, tokens: 61300, windows: [] },
     ],
     rows: [
-      { id: 'sample-wait', provider: 'claude', kind: 'waiting', reason: 'approval', project: 'painel-admin', at: now - 2 * 60_000,
-        message: 'Posso aplicar a migração no banco local para testar a nova tela?' },
-      { id: 'sample-done', provider: 'codex', kind: 'done', project: 'api-pedidos', at: now - 8 * 60_000,
-        message: 'Corrigi a ordenação dos pedidos e os 12 testes passaram.' },
-      { id: 'sample-work', provider: 'claude', kind: 'working', project: 'catálogo', at: now - 14 * 60_000,
-        message: 'Verificando os filtros que dependem da disponibilidade do estoque.' },
-      { id: 'sample-done-2', provider: 'claude', kind: 'done', project: 'relatórios', at: now - 38 * 60_000,
-        message: 'O relatório já exporta datas e totais no formato brasileiro.' },
+      { id: 'sample-wait', provider: 'claude', kind: 'waiting', reason: 'approval', project: 'admin-panel', at: now - 2 * 60_000,
+        message: 'Can I apply the migration to the local database to test the new screen?' },
+      { id: 'sample-done', provider: 'codex', kind: 'done', project: 'orders-api', at: now - 8 * 60_000,
+        message: 'I fixed the order sorting and all 12 tests passed.' },
+      { id: 'sample-work', provider: 'claude', kind: 'working', project: 'catalog', at: now - 14 * 60_000,
+        message: 'Checking the filters that depend on stock availability.' },
+      { id: 'sample-done-2', provider: 'claude', kind: 'done', project: 'reports', at: now - 38 * 60_000,
+        message: 'The report now exports dates and totals in the expected format.' },
     ],
   };
 }
@@ -525,7 +525,7 @@ function preferenceError(error) {
   if (isDiscreet() || isTaskbar()) return render();
   openSettings();
   const detail = typeof error === 'string' ? error : error?.message;
-  $('settings-error').textContent = detail || 'O Pulso não conseguiu salvar a preferência.';
+  $('settings-error').textContent = detail || 'Pulso could not save the preference.';
   $('settings-error').hidden = false;
   renderSettings();
 }
@@ -616,17 +616,17 @@ for (const button of document.querySelectorAll('[data-provider]')) {
 /* Setup assistant: finds the agents, wakes WSL on request, adds folders and turns on the Claude quota. */
 
 const statusText = {
-  found: agent => `${agent.name} encontrado`,
-  installed: agent => `${agent.name} instalado, ainda sem uso`,
-  missing: agent => `${agent.name} não encontrado`,
+  found: agent => `${agent.name} found`,
+  installed: agent => `${agent.name} installed, not used yet`,
+  missing: agent => `${agent.name} not found`,
 };
 const statusIcons = { found: 'check', installed: 'clock', missing: 'close' };
 
 function agentDetail(agent, none) {
   if (none) return '';
-  if (agent.status === 'found') return `Conversas em: ${agent.places.join(', ')}.`;
-  if (agent.status === 'installed') return 'Instalado: abra uma vez e volte aqui. Ele aparece sozinho depois da primeira conversa.';
-  return 'Se você usa, tente “Procurar em outra pasta…”.';
+  if (agent.status === 'found') return `Sessions in: ${agent.places.join(', ')}.`;
+  if (agent.status === 'installed') return 'Installed: open it once and come back. It shows up on its own after the first conversation.';
+  return 'If you use it, try “Search another folder…”.';
 }
 
 function setupError(message) {
@@ -651,7 +651,7 @@ async function setupCall(action, after) {
   try {
     setupReceive(await action());
   } catch (error) {
-    setupError(typeof error === 'string' ? error : error?.message || 'Algo deu errado. Tente de novo.');
+    setupError(typeof error === 'string' ? error : error?.message || 'Something went wrong. Try again.');
   } finally {
     setupBusy = false;
     if (after) after();
@@ -689,9 +689,9 @@ function renderSetup() {
   $('setup-stopped').replaceChildren(...scan.stopped.map(distro => {
     const box = element('div', 'setup-stopped');
     const text = element('div');
-    text.append(element('strong', '', `${distro} está desligado`),
-      element('p', '', 'Suas IAs podem estar lá. O Pulso acompanha o WSL enquanto ele estiver ligado.'));
-    const button = element('button', 'button', setupBusy ? 'Ligando…' : 'Ligar e procurar');
+    text.append(element('strong', '', `${distro} is not running`),
+      element('p', '', 'Your AI tools may be in there. Pulso tracks WSL while it is running.'));
+    const button = element('button', 'button', setupBusy ? 'Starting…' : 'Start and search');
     button.disabled = setupBusy;
     button.addEventListener('click', () => setupCall(() => api.wakeDistro(distro)));
     box.append(text, button);
@@ -701,10 +701,10 @@ function renderSetup() {
   $('setup-folders').replaceChildren(...folders.map(folder => {
     const row = element('li', 'setup-folder');
     const text = element('div');
-    text.append(element('strong', '', folder.label), element('small', '', folder.ok ? folder.path : `${folder.path} (sem conversas agora)`));
+    text.append(element('strong', '', folder.label), element('small', '', folder.ok ? folder.path : `${folder.path} (no sessions right now)`));
     const remove = element('button', 'icon-button');
-    remove.setAttribute('aria-label', `Parar de acompanhar ${folder.label}`);
-    remove.title = 'Remover';
+    remove.setAttribute('aria-label', `Stop tracking ${folder.label}`);
+    remove.title = 'Remove';
     remove.disabled = setupBusy;
     remove.append(icon('close'));
     remove.addEventListener('click', () => setupCall(() => api.removeFolder(folder.path)));
@@ -716,11 +716,11 @@ function renderSetup() {
   const quota = $('setup-quota');
   quota.hidden = !state.integrationStatus.supported || claude?.status === 'missing';
   const on = Boolean(state.integrationStatus.claude);
-  $('setup-quota-button').textContent = on ? 'Ligado' : 'Mostrar quanto falta da sua cota do Claude';
+  $('setup-quota-button').textContent = on ? 'On' : 'Show how much Claude quota you have left';
   $('setup-quota-button').disabled = on || setupBusy || integrationBusy;
   $('setup-quota-text').textContent = on
-    ? 'Pronto. A cota aparece depois da próxima resposta do Claude Code, nos planos que têm cota.'
-    : 'O Pulso lê a cota pela linha de status do Claude Code. A sua linha atual continua aparecendo.';
+    ? 'Ready. The quota appears after the next Claude Code reply, on plans that have one.'
+    : 'Pulso reads your quota through the Claude Code status line. Your current status line keeps showing.';
 }
 
 function openSetup() {
@@ -740,7 +740,7 @@ $('setup-open').addEventListener('click', openSetup);
 $('setup-again').addEventListener('click', searchAgain);
 $('setup-pick').addEventListener('click', () => setupCall(() => api.pickFolder()));
 $('setup-done').addEventListener('click', () => setup.close());
-// Closing the assistant in any way counts as done: it can be reopened from Preferências.
+// Closing the assistant in any way counts as done: it can be reopened from Preferences.
 setup.addEventListener('close', finishSetup);
 $('setup-quota-button').addEventListener('click', async () => {
   integrationBusy = true;

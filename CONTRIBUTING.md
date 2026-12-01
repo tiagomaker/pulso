@@ -1,59 +1,59 @@
-# Como contribuir
+# Contributing
 
-Obrigado pelo interesse no Pulso. Este guia explica como relatar problemas, sugerir ideias e enviar código. Ele também descreve o que acontece com a sua contribuição depois que você a envia.
+Thanks for your interest in Pulso. This guide explains how to report problems, suggest ideas and send code. It also describes what happens to your contribution after you send it.
 
-## Sumário
+## Contents
 
-- [Antes de começar](#antes-de-começar)
-- [Relatar um problema](#relatar-um-problema)
-- [Sugerir uma ideia](#sugerir-uma-ideia)
-- [Enviar um pull request](#enviar-um-pull-request)
-- [Regras do projeto](#regras-do-projeto)
-- [Estilo de código](#estilo-de-código)
-- [Como a revisão funciona](#como-a-revisão-funciona)
-- [Versões](#versões)
+- [Before you start](#before-you-start)
+- [Report a problem](#report-a-problem)
+- [Suggest an idea](#suggest-an-idea)
+- [Send a pull request](#send-a-pull-request)
+- [Project rules](#project-rules)
+- [Code style](#code-style)
+- [How review works](#how-review-works)
+- [Versions](#versions)
 
-## Antes de começar
+## Before you start
 
-- Leia o [Código de Conduta](CODE_OF_CONDUCT.md). Ele vale para issues, pull requests e discussões.
-- **Vulnerabilidades não vão em issue pública.** Siga o [SECURITY.md](SECURITY.md).
-- Para entender o código, comece pelo [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Para compilar, veja o [docs/BUILD.md](docs/BUILD.md).
+- Read the [Code of Conduct](CODE_OF_CONDUCT.md). It applies to issues, pull requests and discussions.
+- **Vulnerabilities do not go in a public issue.** Follow [SECURITY.md](SECURITY.md).
+- To understand the code, start with [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). To build it, see [docs/BUILD.md](docs/BUILD.md).
 
-## Relatar um problema
+## Report a problem
 
-1. Procure nas [issues](https://github.com/tiagomaker/pulso/issues?q=is%3Aissue) se alguém já relatou o mesmo problema. Se sim, deixe um 👍 ou acrescente informações novas.
-2. Abra uma issue com o modelo **Relatar um problema** e preencha:
-   - a versão do Pulso (no Windows: botão direito no `Pulso.exe` → Propriedades → Detalhes; no Linux: o nome do AppImage ou `apt show pulso`);
-   - o sistema (Windows 10/11 ou a sua distribuição Linux) e, se for o caso, a distro do WSL;
-   - quais agentes você usa e onde eles estão instalados;
-   - os passos para reproduzir, o que você esperava e o que aconteceu.
+1. Search the [issues](https://github.com/tiagomaker/pulso/issues?q=is%3Aissue) to see whether someone has already reported the same problem. If so, leave a 👍 or add new information.
+2. Open an issue with the **Report a problem** template and fill in:
+   - the Pulso version (on Windows: right-click `Pulso.exe` → Properties → Details; on Linux: the AppImage name or `apt show pulso`);
+   - the system (Windows 10/11 or your Linux distribution) and, if it applies, the WSL distro;
+   - which agents you use and where they are installed;
+   - the steps to reproduce, what you expected and what happened.
 
 > [!CAUTION]
-> **Não cole trechos dos seus logs** (`.jsonl`, `settings.json`, `hooks.json`) sem revisar antes. Eles podem ter código, caminhos, nomes de projetos ou credenciais. Se o problema depender do formato de um log, escreva um exemplo mínimo com dados inventados.
+> **Do not paste excerpts from your logs** (`.jsonl`, `settings.json`, `hooks.json`) without reviewing them first. They may contain code, paths, project names or credentials. If the problem depends on the format of a log, write a minimal example with made-up data.
 
-## Sugerir uma ideia
+## Suggest an idea
 
-Use o modelo **Sugerir uma melhoria**. Conte primeiro **qual problema** você quer resolver e só depois a solução. Isso ajuda a achar a melhor forma de resolver.
+Use the **Suggest an improvement** template. First say **which problem** you want to solve, and only then the solution. This helps find the best way to solve it.
 
-Mudanças grandes, como um novo agente, um novo modo de janela ou uma nova integração, devem ser **discutidas numa issue antes** de virar código. Assim ninguém perde tempo com um pull request que não pode ser aceito.
+Large changes, such as a new agent, a new window mode or a new integration, must be **discussed in an issue first**, before they become code. That way nobody wastes time on a pull request that cannot be accepted.
 
-## Enviar um pull request
+## Send a pull request
 
-1. **Faça um fork** do repositório e crie uma branch a partir de `main`:
+1. **Fork** the repository and create a branch from `main`:
 
    ```bash
-   git switch -c corrige-cota-codex
+   git switch -c fix-codex-quota
    ```
 
-2. **Prepare o ambiente** seguindo o [docs/BUILD.md](docs/BUILD.md). O primeiro passo é sempre compilar a ponte:
+2. **Set up the environment** following [docs/BUILD.md](docs/BUILD.md). The first step is always to build the bridge:
 
    ```bash
    npm run bridge -- linux-x64 win32-x64
    ```
 
-3. **Faça a mudança.** Mantenha o pull request pequeno e focado em um assunto só.
-4. **Adicione ou ajuste testes.** Toda correção de leitura de log precisa de um teste em `core/tests/` que falhava antes da correção.
-5. **Rode as verificações** (as mesmas da CI):
+3. **Make the change.** Keep the pull request small and focused on a single subject.
+4. **Add or adjust tests.** Every log-reading fix needs a test in `core/tests/` that failed before the fix.
+5. **Run the checks** (the same ones CI runs):
 
    ```bash
    cargo fmt --all
@@ -62,75 +62,75 @@ Mudanças grandes, como um novo agente, um novo modo de janela ou uma nova integ
    (cd bridge && go vet ./...)
    ```
 
-6. **Atualize a documentação** que a sua mudança afeta:
-   - `README.md` para algo que o usuário vê;
-   - `docs/ARCHITECTURE.md` para algo interno;
-   - `docs/PRIVACY.md` para qualquer arquivo novo lido ou gravado;
-   - a seção `[Não lançado]` do `CHANGELOG.md`.
+6. **Update the documentation** your change affects:
+   - `README.md` for something the user sees;
+   - `docs/ARCHITECTURE.md` for something internal;
+   - `docs/PRIVACY.md` for any new file read or written;
+   - the `[Unreleased]` section of `CHANGELOG.md`.
 
-   Se a interface mudou, gere as capturas de novo (`node scripts/screenshots.cjs`).
-7. **Abra o pull request** contra `main` e preencha o modelo.
+   If the interface changed, generate the screenshots again (`node scripts/screenshots.cjs`).
+7. **Open the pull request** against `main` and fill in the template.
 
-### Mensagens de commit
+### Commit messages
 
-Escreva frases curtas, no imperativo, em português ou inglês, explicando **o que** muda. O **porquê** vai no corpo, quando não for óbvio:
+Write short sentences, in the imperative, in English, explaining **what** changes. The **why** goes in the body, when it is not obvious:
 
 ```text
-Corrige a janela de 7 dias do Codex após a renovação
+Fix the Codex 7-day window after a reset
 
-O Codex passou a gravar resets_in_seconds em vez de resets_at.
+Codex now writes resets_in_seconds instead of resets_at.
 ```
 
-## Regras do projeto
+## Project rules
 
-Estas regras definem o que o Pulso é. Um pull request que quebre uma delas não é aceito, mesmo que o código esteja bom:
+These rules define what Pulso is. A pull request that breaks one of them is not accepted, even if the code is good:
 
-1. **Sem rede.** O Pulso não faz conexões de rede: nada de telemetria, atualização automática, fontes ou scripts externos. A CSP da janela bloqueia conexões externas, e ela não deve ser afrouxada.
-2. **Logs só para leitura.** O Pulso nunca altera os históricos dos agentes. Ele só grava fora da própria pasta quando o usuário ativa uma opção, e cada gravação precisa estar documentada em [docs/PRIVACY.md](docs/PRIVACY.md) e ser reversível.
-3. **Nada de conteúdo nas notificações.** Elas mostram só o estado e o nome do agente.
-4. **Respeitar o "Ocultar projetos".** Qualquer texto novo que venha de um log precisa sumir quando essa opção estiver ligada.
-5. **Não atrapalhar o usuário.** Nenhuma janela pode roubar o foco, e a faixa da barra de tarefas continua sumindo em tela cheia.
-6. **Ferramentas do sistema só quando preciso.** O Pulso só roda `wsl.exe`, `reg.exe` e afins quando isso é necessário, sempre com janela oculta e tempo limite. Uma distro WSL só é ligada quando o usuário clica.
-7. **Portátil.** O Pulso continua sendo um arquivo só, sem instalador obrigatório e sem dependências em tempo de execução além do sistema.
-8. **Testes sem tocar em dados reais.** Os testes usam pastas temporárias, e as capturas de tela usam dados fictícios.
+1. **No network.** Pulso makes no network connections: no telemetry, automatic updates, external fonts or scripts. The window's CSP blocks external connections, and it must not be loosened.
+2. **Logs are read-only.** Pulso never changes the agents' histories. It only writes outside its own folder when the user turns on an option, and each write must be documented in [docs/PRIVACY.md](docs/PRIVACY.md) and be reversible.
+3. **No content in notifications.** They show only the state and the agent's name.
+4. **Respect "Hide projects".** Any new text that comes from a log must disappear when this option is on.
+5. **Do not get in the user's way.** No window may steal focus, and the taskbar strip keeps disappearing in full screen.
+6. **System tools only when needed.** Pulso only runs `wsl.exe`, `reg.exe` and the like when necessary, always with a hidden window and a time limit. A WSL distro is only started when the user clicks.
+7. **Portable.** Pulso remains a single file, with no mandatory installer and no runtime dependencies beyond the system.
+8. **Tests without touching real data.** Tests use temporary folders, and screenshots use made-up data.
 
-## Estilo de código
+## Code style
 
-| Parte | Convenção |
+| Part | Convention |
 | --- | --- |
-| Rust | `cargo fmt` e `cargo clippy -D warnings` sem avisos. Identificadores e comentários em inglês. Nada de `unwrap()` em caminho de produção que lê arquivo do usuário. Logs malformados devem ser ignorados, nunca derrubar o app. |
-| Interface (`src/ui/`) | HTML, CSS e JavaScript puros, sem framework, bundler ou dependências. Textos visíveis em português do Brasil. Ícones como arquivos locais (a CSP proíbe `data:` em `img-src`). |
-| Go (`bridge/`) | `gofmt` e `go vet` limpos. Só a biblioteca padrão. A ponte precisa terminar rápido e **nunca** pode impedir o agente de seguir, nem quando der erro. |
-| Scripts | Node sem dependências obrigatórias. Bash com `set -euo pipefail`. |
+| Rust | `cargo fmt` and `cargo clippy -D warnings` with no warnings. Identifiers and comments in English. No `unwrap()` on a production path that reads a user's file. Malformed logs must be ignored, never crash the app. |
+| Interface (`src/ui/`) | Plain HTML, CSS and JavaScript, with no framework, bundler or dependencies. User-visible text in American English. Icons as local files (the CSP forbids `data:` in `img-src`). |
+| Go (`bridge/`) | Clean `gofmt` and `go vet`. Standard library only. The bridge must finish quickly and may **never** stop the agent from moving on, not even when it fails. |
+| Scripts | Node with no required dependencies. Bash with `set -euo pipefail`. |
 
-Comentários explicam o **porquê**, não o que o código já diz.
+Comments explain **why**, not what the code already says.
 
-## Como a revisão funciona
+## How review works
 
-- A branch `main` é protegida: **nada entra sem a aprovação do mantenedor**, e o histórico não pode ser reescrito nem apagado.
-- A CI precisa passar. Em pull requests de quem contribui pela primeira vez, a CI só roda depois que o mantenedor libera a execução. Isso é normal e serve para proteger o repositório.
-- Se um commit novo for enviado depois da aprovação, a aprovação é descartada e o pull request precisa ser revisado de novo.
-- Os pull requests aprovados entram com *squash merge*: um commit por pull request em `main`.
-- O tempo de resposta varia, porque o projeto é mantido de forma voluntária. Se passar uma semana sem resposta, comente no pull request.
+- The `main` branch is protected: **nothing gets in without the maintainer's approval**, and history cannot be rewritten or deleted.
+- CI must pass. On pull requests from first-time contributors, CI only runs after the maintainer approves the run. This is normal and is there to protect the repository.
+- If a new commit is pushed after approval, the approval is dismissed and the pull request must be reviewed again.
+- Approved pull requests are merged with *squash merge*: one commit per pull request on `main`.
+- Response time varies, because the project is maintained by volunteers. If a week goes by with no answer, comment on the pull request.
 
-Ao enviar uma contribuição, você concorda que ela será distribuída sob a [licença MIT](LICENSE) do projeto.
+By submitting a contribution, you agree that it will be distributed under the project's [MIT license](LICENSE).
 
-## Versões
+## Versions
 
-O Pulso segue o [Versionamento Semântico](https://semver.org/lang/pt-BR/). A versão aparece em três lugares, que precisam ser atualizados juntos:
+Pulso follows [Semantic Versioning](https://semver.org/). The version appears in three places, which must be updated together:
 
-- `Cargo.toml`, em `workspace.package.version`;
+- `Cargo.toml`, in `workspace.package.version`;
 - `src-tauri/tauri.conf.json`;
 - `package.json`.
 
-As versões publicadas ficam em [Releases](https://github.com/tiagomaker/pulso/releases), com os executáveis, as somas SHA-256 e as atestações de procedência.
+Published versions are in [Releases](https://github.com/tiagomaker/pulso/releases), with the executables, the SHA-256 checksums and the provenance attestations.
 
-### Como uma versão é publicada
+### How a version is published
 
-Este passo é feito só pelo mantenedor:
+Only the maintainer does this step:
 
-1. Atualizar a versão nos três arquivos acima e mover as entradas de `[Não lançado]` para uma seção nova no `CHANGELOG.md`.
-2. Fazer o merge dessas mudanças em `main`.
-3. Criar e enviar a tag: `git tag v0.2.1 && git push origin v0.2.1`.
-4. O workflow [Release](.github/workflows/release.yml) confere se a tag, as três versões e o `CHANGELOG.md` batem. Depois compila o `Pulso.exe` no Windows e o AppImage e o `.deb` no Linux, abre o `Pulso.exe` para ver se ele inicia, gera o `SHA256SUMS.txt` e as atestações, e cria o release como **rascunho**.
-5. O mantenedor revisa o rascunho e clica em **Publish release**.
+1. Update the version in the three files above and move the `[Unreleased]` entries to a new section in `CHANGELOG.md`.
+2. Merge these changes into `main`.
+3. Create and push the tag: `git tag v0.2.1 && git push origin v0.2.1`.
+4. The [Release](.github/workflows/release.yml) workflow checks that the tag, the three versions and `CHANGELOG.md` match. Then it builds `Pulso.exe` on Windows and the AppImage and `.deb` on Linux, opens `Pulso.exe` to see that it starts, generates `SHA256SUMS.txt` and the attestations, and creates the release as a **draft**.
+5. The maintainer reviews the draft and clicks **Publish release**.

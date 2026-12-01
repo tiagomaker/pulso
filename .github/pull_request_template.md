@@ -1,17 +1,17 @@
-## O que muda
+## What changes
 
-<!-- Descreva a mudança e o motivo. Se resolve uma issue, escreva "Resolve #123". -->
+<!-- Describe the change and why. If it resolves an issue, write "Resolves #123". -->
 
-## Como foi testado
+## How it was tested
 
-<!-- Testes automáticos novos ou ajustados, e o que você conferiu no app (sistema, agentes, modo da janela). -->
+<!-- New or adjusted automated tests, and what you checked in the app (system, agents, window mode). -->
 
 ## Checklist
 
-- [ ] Li o [CONTRIBUTING.md](https://github.com/tiagomaker/pulso/blob/main/CONTRIBUTING.md) e a mudança respeita as [regras do projeto](https://github.com/tiagomaker/pulso/blob/main/CONTRIBUTING.md#regras-do-projeto).
-- [ ] `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` e `go vet ./...` (em `bridge/`) passam.
-- [ ] Adicionei ou ajustei testes para o comportamento novo.
-- [ ] Atualizei a documentação afetada (`README.md`, `docs/ARCHITECTURE.md` ou `docs/PRIVACY.md`).
-- [ ] Adicionei uma linha em `[Não lançado]` no `CHANGELOG.md`.
-- [ ] Se a interface mudou, gerei as capturas de novo e anexei aqui um antes/depois.
-- [ ] Não há dados pessoais, caminhos da minha máquina nem trechos de logs reais no código, nos testes ou nas imagens.
+- [ ] I read [CONTRIBUTING.md](https://github.com/tiagomaker/pulso/blob/main/CONTRIBUTING.md) and the change follows the [project rules](https://github.com/tiagomaker/pulso/blob/main/CONTRIBUTING.md#project-rules).
+- [ ] `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` and `go vet ./...` (in `bridge/`) pass.
+- [ ] I added or adjusted tests for the new behavior.
+- [ ] I updated the affected documentation (`README.md`, `docs/ARCHITECTURE.md` or `docs/PRIVACY.md`).
+- [ ] I added a line under `[Unreleased]` in `CHANGELOG.md`.
+- [ ] If the interface changed, I regenerated the screenshots and attached a before/after here.
+- [ ] There is no personal data, no path from my machine and no excerpt from real logs in the code, tests or images.

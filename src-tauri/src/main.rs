@@ -207,9 +207,9 @@ fn pending_notices(
         .take(3)
         .map(|entry| {
             let title = match entry.kind {
-                "waiting" => "Sessão aguardando",
-                "done" => "Resposta concluída",
-                _ => "A sessão encontrou um erro",
+                "waiting" => "Session waiting",
+                "done" => "Response complete",
+                _ => "The session hit an error",
             };
             let provider = data
                 .providers
@@ -234,8 +234,8 @@ fn update_tray(app: &AppHandle, waiting: usize) {
     }
     let tooltip = match waiting {
         0 => "Pulso".to_string(),
-        1 => "Pulso · 1 sessão aguardando".to_string(),
-        count => format!("Pulso · {count} sessões aguardando"),
+        1 => "Pulso · 1 session waiting".to_string(),
+        count => format!("Pulso · {count} sessions waiting"),
     };
     let _ = tray.set_tooltip(Some(tooltip));
 }
@@ -335,9 +335,7 @@ fn change_preference(app: &AppHandle, key: &str, value: Value) -> Result<(), Str
     let config = lock(&pulso.config);
     let on = value.as_bool().unwrap_or(false);
     if key == "autostart" {
-        autostart::set(on).map_err(|error| {
-            format!("Não foi possível alterar a inicialização automática: {error}")
-        })?;
+        autostart::set(on).map_err(|error| format!("Could not change start at login: {error}"))?;
     }
     let mut next = lock(&pulso.shared).preferences.clone();
     next.insert(key.into(), value);
@@ -380,7 +378,7 @@ fn change_preference(app: &AppHandle, key: &str, value: Value) -> Result<(), Str
 /// The system keeps the autostart entry; the settings file only mirrors it.
 fn save_preferences(pulso: &Pulso, preferences: &Map<String, Value>) -> Result<(), String> {
     write_json(&pulso.settings, &Value::Object(preferences.clone()), 0o600)
-        .map_err(|_| "O Pulso não conseguiu salvar as preferências.".to_string())
+        .map_err(|_| "Pulso could not save the preferences.".to_string())
 }
 
 async fn blocking<T: Send + 'static>(
@@ -388,7 +386,7 @@ async fn blocking<T: Send + 'static>(
 ) -> Result<T, String> {
     tauri::async_runtime::spawn_blocking(work)
         .await
-        .map_err(|_| "O Pulso encontrou um erro interno.".to_string())
+        .map_err(|_| "Pulso ran into an internal error.".to_string())
 }
 
 #[tauri::command]
@@ -416,7 +414,7 @@ async fn integrate(app: AppHandle, provider: String, enabled: Value) -> Result<V
         let pulso = app.state::<Pulso>();
         let config = lock(&pulso.config);
         let Some(enabled) = enabled.as_bool() else {
-            return json!({ "error": "Configuração inválida." });
+            return json!({ "error": "Invalid setting." });
         };
         match pulso.integrations.configure(&provider, enabled) {
             Ok(status) => {
@@ -514,7 +512,7 @@ async fn wake_distro(app: AppHandle, distro: String) -> Result<Value, String> {
     blocking(move || {
         let known = sources::all_distros().contains(&distro);
         if !known || !sources::wake_distro(&distro) {
-            return json!({ "error": format!("Não foi possível ligar o {distro}.") });
+            return json!({ "error": format!("Could not start {distro}.") });
         }
         let result = scan_value(&app);
         refresh(&app, true);
@@ -529,7 +527,7 @@ async fn pick_folder(app: AppHandle) -> Result<Value, String> {
         let picked = app
             .dialog()
             .file()
-            .set_title("Escolha a pasta com as conversas da IA")
+            .set_title("Choose the folder with your AI sessions")
             .blocking_pick_folder();
         let Some(path) = picked.and_then(|picked| picked.into_path().ok()) else {
             return json!({ "cancelled": true });
@@ -545,7 +543,7 @@ async fn pick_folder(app: AppHandle) -> Result<Value, String> {
             .iter()
             .any(|current| same_logs(current, &source))
         {
-            return json!({ "error": "Essa pasta já está sendo acompanhada." });
+            return json!({ "error": "That folder is already being tracked." });
         }
         let mut folders = stored_folders(&lock(&pulso.shared).preferences);
         folders.push(path.to_string_lossy().into_owned());
@@ -1070,18 +1068,11 @@ fn create_window(
 }
 
 fn create_tray(app: &AppHandle, pinned: bool, bar: bool) -> tauri::Result<()> {
-    let open = MenuItem::with_id(app, "open", "Abrir Pulso", true, None::<&str>)?;
-    let pin = CheckMenuItem::with_id(app, "pinned", "Sempre no topo", true, pinned, None::<&str>)?;
-    let strip = CheckMenuItem::with_id(
-        app,
-        "taskbar",
-        "Modo barra de tarefas",
-        true,
-        bar,
-        None::<&str>,
-    )?;
+    let open = MenuItem::with_id(app, "open", "Open Pulso", true, None::<&str>)?;
+    let pin = CheckMenuItem::with_id(app, "pinned", "Always on top", true, pinned, None::<&str>)?;
+    let strip = CheckMenuItem::with_id(app, "taskbar", "Taskbar mode", true, bar, None::<&str>)?;
     let separator = PredefinedMenuItem::separator(app)?;
-    let leave = MenuItem::with_id(app, "quit", "Sair do Pulso", true, None::<&str>)?;
+    let leave = MenuItem::with_id(app, "quit", "Quit Pulso", true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&open, &pin, &strip, &separator, &leave])?;
     TrayIconBuilder::with_id("main")
         .icon(Image::from_bytes(TRAY)?)
@@ -1224,7 +1215,7 @@ fn main() {
         .setup(|app| setup(app.handle()))
         .run(tauri::generate_context!())
         .unwrap_or_else(|error| {
-            eprintln!("Falha ao iniciar o Pulso: {error}");
+            eprintln!("Pulso failed to start: {error}");
             std::process::exit(1);
         });
 }

@@ -1,91 +1,91 @@
-# Política de segurança
+# Security policy
 
-## Versões com suporte
+## Supported versions
 
-Só a versão mais recente recebe correções de segurança.
+Only the latest version receives security fixes.
 
-| Versão | Suporte |
+| Version | Supported |
 | --- | --- |
-| 0.2.x | ✅ |
-| < 0.2 | ❌ |
+| 0.3.x | ✅ |
+| < 0.3 | ❌ |
 
-## Como relatar uma vulnerabilidade
+## How to report a vulnerability
 
 > [!IMPORTANT]
-> **Não abra uma issue pública** para relatar uma falha de segurança. Uma issue pública expõe o problema antes de existir uma correção.
+> **Do not open a public issue** to report a security flaw. A public issue exposes the problem before a fix exists.
 
-Use o relato privado do GitHub:
+Use GitHub's private reporting:
 
-1. Abra a aba [**Security**](https://github.com/tiagomaker/pulso/security) do repositório.
-2. Clique em [**Report a vulnerability**](https://github.com/tiagomaker/pulso/security/advisories/new).
-3. Descreva o problema. Inclua:
-   - a versão do Pulso e o sistema (Windows, Linux ou WSL);
-   - os passos para reproduzir;
-   - o impacto: o que alguém conseguiria fazer explorando a falha;
-   - se tiver, uma sugestão de correção.
+1. Open the repository's [**Security**](https://github.com/tiagomaker/pulso/security) tab.
+2. Click [**Report a vulnerability**](https://github.com/tiagomaker/pulso/security/advisories/new).
+3. Describe the problem. Include:
+   - the Pulso version and the system (Windows, Linux or WSL);
+   - the steps to reproduce;
+   - the impact: what someone could do by exploiting the flaw;
+   - a suggested fix, if you have one.
 
-Só você e o mantenedor veem o relato.
+Only you and the maintainer can see the report.
 
-## O que esperar
+## What to expect
 
-| Etapa | Prazo |
+| Stage | Time frame |
 | --- | --- |
-| Confirmação de recebimento | até 7 dias |
-| Avaliação inicial (se é uma vulnerabilidade e qual a gravidade) | até 14 dias |
-| Correção e nova versão | depende da gravidade; as graves têm prioridade sobre todo o resto |
+| Acknowledgment of receipt | within 7 days |
+| Initial assessment (whether it is a vulnerability and how severe) | within 14 days |
+| Fix and new version | depends on severity; severe ones take priority over everything else |
 
-O projeto é mantido de forma voluntária, então os prazos são uma meta, não uma garantia. Você vai receber notícias do andamento pelo próprio relato.
+The project is maintained by volunteers, so these time frames are a goal, not a guarantee. You will get progress updates in the report itself.
 
-Quando a correção sair, o problema é publicado como *security advisory* no GitHub e no [CHANGELOG.md](CHANGELOG.md). Quem relatou recebe o crédito, se quiser.
+When the fix ships, the problem is published as a *security advisory* on GitHub and in [CHANGELOG.md](CHANGELOG.md). The reporter gets credit, if they want it.
 
-Pedimos que você não divulgue a falha publicamente antes da correção ser publicada.
+We ask that you not disclose the flaw publicly before the fix is published.
 
-## Escopo
+## Scope
 
-Pontos sensíveis, que nos interessam em especial:
+Sensitive areas we are especially interested in:
 
-- **A ponte (`pulso-bridge`).** Ela é executada pelo Claude Code e pelo Codex com os dados que eles enviam. Falhas na leitura dessa entrada, ou na gravação de `limits.json` e dos arquivos de aprovação, estão no escopo.
-- **As integrações.** O Pulso altera `~/.claude/settings.json` e `~/.codex/hooks.json`. Qualquer caso em que ele grave algo diferente do documentado, perca a configuração do usuário ou deixe uma ponte com permissões amplas demais está no escopo.
-- **A janela.** Qualquer forma de fazer a interface carregar conteúdo externo, executar script injetado a partir de um log ou contornar a CSP.
-- **Vazamento de dados.** Conteúdo de conversas ou nomes de projetos aparecendo em notificações ou com **Ocultar projetos** ligado. Ou qualquer conexão de rede feita pelo Pulso.
-- **Comandos do sistema.** Execução de `wsl.exe`, `reg.exe` ou outro programa com argumentos controlados por terceiros.
+- **The bridge (`pulso-bridge`).** Claude Code and Codex run it with the data they send. Flaws in reading that input, or in writing `limits.json` and the approval files, are in scope.
+- **The integrations.** Pulso changes `~/.claude/settings.json` and `~/.codex/hooks.json`. Any case where it writes something other than what is documented, loses the user's configuration or leaves a bridge with overly broad permissions is in scope.
+- **The window.** Any way to make the interface load external content, run a script injected from a log or get around the CSP.
+- **Data leaks.** Conversation content or project names showing up in notifications or with **Hide projects** on. Or any network connection made by Pulso.
+- **System commands.** Running `wsl.exe`, `reg.exe` or another program with arguments controlled by third parties.
 
-Fora do escopo:
+Out of scope:
 
-- Falhas no Claude Code, no Codex, no Gemini CLI, no WebView2 ou no WebKitGTK. Relate diretamente aos responsáveis por eles.
-- Ataques que já exigem acesso total à conta do usuário. Quem pode alterar `~/.claude` ou `~/.codex` já tem controle sobre os próprios agentes.
-- Avisos do SmartScreen ou do antivírus porque o executável não tem assinatura digital.
+- Flaws in Claude Code, Codex, Gemini CLI, WebView2 or WebKitGTK. Report them directly to those responsible.
+- Attacks that already require full access to the user's account. Anyone who can change `~/.claude` or `~/.codex` already controls their own agents.
+- SmartScreen or antivirus warnings because the executable is not digitally signed.
 
-## Como o Pulso reduz riscos
+## How Pulso reduces risk
 
-O [docs/PRIVACY.md](docs/PRIVACY.md) lista tudo o que o app lê, grava e executa. Em resumo:
+[docs/PRIVACY.md](docs/PRIVACY.md) lists everything the app reads, writes and runs. In short:
 
-- O Pulso não faz conexões de rede, e a CSP da janela é `default-src 'none'`, liberando só os recursos locais necessários.
-- Os históricos dos agentes são abertos só para leitura.
-- Os arquivos de configuração são lidos de novo logo antes de cada gravação, e a permissão original é mantida.
-- Os programas do sistema rodam com argumentos fixos, sem passar por um shell.
-- Os executáveis publicados são compilados pelo [GitHub Actions](.github/workflows/release.yml) a partir do código deste repositório, nunca na máquina de alguém.
+- Pulso makes no network connections, and the window's CSP is `default-src 'none'`, allowing only the local resources it needs.
+- The agents' histories are opened read-only.
+- Configuration files are read again right before each write, and the original permission is kept.
+- System programs run with fixed arguments, without going through a shell.
+- Published executables are built by [GitHub Actions](.github/workflows/release.yml) from the code in this repository, never on someone's machine.
 
-## Como conferir um executável
+## How to verify an executable
 
-Cada release traz um `SHA256SUMS.txt` e uma **atestação de procedência** assinada pelo GitHub. A atestação liga cada arquivo ao commit e à execução do workflow que o gerou.
+Each release includes a `SHA256SUMS.txt` and a **provenance attestation** signed by GitHub. The attestation ties each file to the commit and to the workflow run that produced it.
 
-**Soma SHA-256**, para saber se o arquivo chegou inteiro:
+**SHA-256 checksum**, to know whether the file arrived intact:
 
 ```bash
-# Linux, na pasta onde estão os arquivos baixados
+# Linux, in the folder with the downloaded files
 sha256sum -c SHA256SUMS.txt --ignore-missing
 ```
 
 ```powershell
-# Windows: compare o resultado com a linha do Pulso.exe no SHA256SUMS.txt
+# Windows: compare the result with the Pulso.exe line in SHA256SUMS.txt
 Get-FileHash .\Pulso.exe -Algorithm SHA256
 ```
 
-**Procedência**, para saber se o arquivo saiu mesmo deste repositório (precisa do [GitHub CLI](https://cli.github.com)):
+**Provenance**, to know whether the file really came from this repository (needs the [GitHub CLI](https://cli.github.com)):
 
 ```bash
 gh attestation verify Pulso.exe -R tiagomaker/pulso
 ```
 
-Se a verificação falhar, não abra o arquivo. Relate o caso pelo canal privado descrito acima.
+If verification fails, do not open the file. Report the case through the private channel described above.
