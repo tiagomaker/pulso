@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-01
+
 ### Changed
 
 - Pulso is now in English: interface, notifications, documentation, screenshots and project files. Dates and times follow the `en-US` format (12-hour clock, month/day).
@@ -31,5 +33,6 @@ First public release.
 - **Hide projects**, which hides folder names and message excerpts.
 - **Portable** packages: `Pulso.exe` (Windows 10/11), AppImage and `.deb` (Linux x64).
 
-[Unreleased]: https://github.com/tiagomaker/pulso/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/tiagomaker/pulso/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/tiagomaker/pulso/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/tiagomaker/pulso/releases/tag/v0.2.0

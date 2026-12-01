@@ -34,7 +34,7 @@ body:
     attributes:
       label: Pulso version
       description: "On Windows: right-click Pulso.exe → Properties → Details. On Linux: the AppImage file name or `apt show pulso`."
-      placeholder: "0.2.0"
+      placeholder: "0.3.0"
     validations:
       required: true
   - type: dropdown
