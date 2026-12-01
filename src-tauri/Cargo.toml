@@ -3,7 +3,7 @@ name = "pulso"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Monitor de tokens, cotas e sessões do Claude Code, do Codex e do Gemini CLI"
+description = "Monitor for Claude Code, Codex and Gemini CLI tokens, quotas and sessions"
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }

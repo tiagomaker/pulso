@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Gera o Pulso.exe portátil (x86_64, sem instalador) a partir do Linux/WSL com cargo-xwin.
-# Requisitos: rustup target x86_64-pc-windows-msvc, cargo-xwin e llvm-rc (llvm-mingw ou LLVM no PATH).
-# No Windows nativo: cargo build --release --target x86_64-pc-windows-msvc -p pulso --features custom-protocol
+# Builds the portable Pulso.exe (x86_64, no installer) from Linux/WSL with cargo-xwin.
+# Requirements: rustup target x86_64-pc-windows-msvc, cargo-xwin and llvm-rc (llvm-mingw or LLVM on PATH).
+# On native Windows: cargo build --release --target x86_64-pc-windows-msvc -p pulso --features custom-protocol
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -18,12 +18,12 @@ if [ ! -f .build/linux-x64/pulso-bridge ] || [ ! -f .build/win32-x64/pulso-bridg
 fi
 
 TARGET=x86_64-pc-windows-msvc
-# RUSTFLAGS substitui o rustflags do .cargo/config.toml. O lld-link do cargo-xwin precisa do ucrt.lib
-# explícito; o link.exe do MSVC não (lá ele duplica o wcslen).
+# RUSTFLAGS overrides the rustflags in .cargo/config.toml. cargo-xwin's lld-link needs ucrt.lib
+# to be explicit; MSVC's link.exe does not (there it duplicates wcslen).
 export RUSTFLAGS="-C target-feature=+crt-static -C link-arg=ucrt.lib"
 cargo xwin build --release --target "$TARGET" -p pulso --features custom-protocol
 
 mkdir -p dist
 cp "target/$TARGET/release/pulso.exe" dist/Pulso.exe
 echo
-echo "Pronto: $ROOT/dist/Pulso.exe"
+echo "Done: $ROOT/dist/Pulso.exe"

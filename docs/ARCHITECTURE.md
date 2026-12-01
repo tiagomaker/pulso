@@ -1,48 +1,48 @@
-# Arquitetura do Pulso
+# Pulso architecture
 
-Este documento explica como o Pulso funciona por dentro: de onde vêm os dados, como eles viram os cartões e a lista de atividade, e por que cada peça existe. Ele foi escrito para quem quer contribuir, auditar o código ou só entender o que o programa faz no seu computador.
+This document explains how Pulso works on the inside: where the data comes from, how it turns into the cards and the activity list, and why each piece exists. It was written for anyone who wants to contribute, audit the code or just understand what the program does on their computer.
 
-> Resumo em uma frase: o Pulso **lê**, de tempos em tempos, os arquivos de histórico que o Claude Code, o Codex e o Gemini CLI já gravam no seu disco, calcula os totais e mostra numa janela pequena. Ele não conversa com nenhum servidor.
+> One-sentence summary: from time to time, Pulso **reads** the history files that Claude Code, Codex and Gemini CLI already write to your disk, calculates the totals and shows them in a small window. It does not talk to any server.
 
-## Sumário
+## Contents
 
-- [Visão geral](#visão-geral)
-- [Organização do repositório](#organização-do-repositório)
-- [O ciclo de atualização](#o-ciclo-de-atualização)
-- [Fontes: onde os históricos são procurados](#fontes-onde-os-históricos-são-procurados)
-- [O monitor: de arquivos para linhas](#o-monitor-de-arquivos-para-linhas)
-- [Leitores de cada agente](#leitores-de-cada-agente)
-- [Como os números são calculados](#como-os-números-são-calculados)
-- [Sessões ao vivo e pedidos de aprovação](#sessões-ao-vivo-e-pedidos-de-aprovação)
-- [Integrações opcionais e a ponte](#integrações-opcionais-e-a-ponte)
-- [O assistente de configuração (scan)](#o-assistente-de-configuração-scan)
-- [O aplicativo Tauri](#o-aplicativo-tauri)
-- [A interface](#a-interface)
-- [Preferências e arquivos do próprio Pulso](#preferências-e-arquivos-do-próprio-pulso)
-- [Decisões de projeto](#decisões-de-projeto)
-- [Limites conhecidos](#limites-conhecidos)
+- [Overview](#overview)
+- [Repository layout](#repository-layout)
+- [The refresh cycle](#the-refresh-cycle)
+- [Sources: where histories are looked for](#sources-where-histories-are-looked-for)
+- [The monitor: from files to rows](#the-monitor-from-files-to-rows)
+- [Per-agent readers](#per-agent-readers)
+- [How the numbers are calculated](#how-the-numbers-are-calculated)
+- [Live sessions and approval requests](#live-sessions-and-approval-requests)
+- [Optional integrations and the bridge](#optional-integrations-and-the-bridge)
+- [The setup assistant (scan)](#the-setup-assistant-scan)
+- [The Tauri application](#the-tauri-application)
+- [The interface](#the-interface)
+- [Preferences and Pulso's own files](#preferences-and-pulsos-own-files)
+- [Design decisions](#design-decisions)
+- [Known limitations](#known-limitations)
 
-## Visão geral
+## Overview
 
 ```mermaid
 flowchart LR
-  subgraph Disco["Seu disco (só leitura)"]
+  subgraph Disk["Your disk (read-only)"]
     C["~/.claude/projects/**/*.jsonl"]
     X["~/.codex/sessions/**/*.jsonl"]
     G["~/.gemini/tmp/*/chats/session-*.json"]
     W["\\\\wsl.localhost\\&lt;distro&gt;\\home\\..."]
   end
-  subgraph Core["pulso-core (Rust, sem interface)"]
-    S["sources.rs<br/>descobre as pastas"]
-    M["monitor.rs<br/>indexa e agrega"]
-    R["readers.rs<br/>entende cada formato"]
+  subgraph Core["pulso-core (Rust, no UI)"]
+    S["sources.rs<br/>finds the folders"]
+    M["monitor.rs<br/>indexes and aggregates"]
+    R["readers.rs<br/>understands each format"]
   end
   subgraph App["pulso (Tauri 2)"]
-    L["laço de 2,5 s"]
-    T["bandeja e notificações"]
-    E["evento pulso:state"]
+    L["2.5 s loop"]
+    T["tray and notifications"]
+    E["pulso:state event"]
   end
-  UI["src/ui<br/>HTML + CSS + JS puro"]
+  UI["src/ui<br/>plain HTML + CSS + JS"]
 
   C & X & G & W --> S --> M --> R --> M
   L --> M
@@ -51,313 +51,313 @@ flowchart LR
   UI -- "invoke(...)" --> App
 ```
 
-O projeto tem três partes que compilam separadamente:
+The project has three parts that compile separately:
 
-| Parte | Linguagem | O que faz |
+| Part | Language | What it does |
 | --- | --- | --- |
-| `core/` (`pulso-core`) | Rust | Toda a lógica: achar as pastas, ler os históricos, contar tokens, montar a lista de atividade, instalar e remover integrações, procurar agentes instalados. Não depende do Tauri e é coberta pelos testes. |
-| `src-tauri/` (`pulso`) | Rust + Tauri 2 | O aplicativo: janela, bandeja, notificações, preferências, início automático, modo barra de tarefas. Chama o `core` e entrega o resultado para a interface. |
-| `src/ui/` | HTML, CSS e JavaScript sem framework | O que aparece na tela. Recebe o estado pronto e só desenha. |
-| `bridge/` | Go | Um executável pequeno usado **apenas** pelas integrações opcionais. Ele é chamado pelo Claude Code ou pelo Codex e grava um arquivo JSON que o Pulso lê depois. |
+| `core/` (`pulso-core`) | Rust | All the logic: finding the folders, reading the histories, counting tokens, building the activity list, installing and removing integrations, looking for installed agents. It does not depend on Tauri and is covered by the tests. |
+| `src-tauri/` (`pulso`) | Rust + Tauri 2 | The application: window, tray, notifications, preferences, start at login, taskbar mode. It calls `core` and hands the result to the interface. |
+| `src/ui/` | HTML, CSS and JavaScript with no framework | What appears on screen. It receives the finished state and only draws it. |
+| `bridge/` | Go | A small executable used **only** by the optional integrations. It is called by Claude Code or Codex and writes a JSON file that Pulso reads later. |
 
-## Organização do repositório
+## Repository layout
 
 ```text
 pulso/
-├── Cargo.toml              # workspace: core + src-tauri, perfil release enxuto
-├── .cargo/config.toml      # Windows: CRT estático, para o .exe rodar sem instalar nada
+├── Cargo.toml              # workspace: core + src-tauri, lean release profile
+├── .cargo/config.toml      # Windows: static CRT, so the .exe runs without installing anything
 ├── core/
 │   ├── src/
 │   │   ├── lib.rs          # Provider (Claude, Codex, Gemini), platform(), now_ms()
-│   │   ├── sources.rs      # pastas locais, distros do WSL, pastas escolhidas pela pessoa
-│   │   ├── monitor.rs      # LocalMonitor: índice, leitura incremental, agregação
-│   │   ├── readers.rs      # interpreta cada linha/arquivo de cada agente
-│   │   ├── integrations.rs # liga/desliga a integração do Claude e do Codex
-│   │   ├── scan.rs         # assistente: o que está instalado e onde
-│   │   ├── storage.rs      # leitura de JSON e listagem de pastas
-│   │   ├── process.rs      # processos sem janela, com tempo limite; PID vivo
-│   │   └── js.rs           # regras de conversão no estilo JavaScript (veja "Decisões")
-│   └── tests/              # testes de integração com pastas temporárias
+│   │   ├── sources.rs      # local folders, WSL distros, folders chosen by the user
+│   │   ├── monitor.rs      # LocalMonitor: index, incremental reading, aggregation
+│   │   ├── readers.rs      # parses each line/file from each agent
+│   │   ├── integrations.rs # turns the Claude and Codex integrations on/off
+│   │   ├── scan.rs         # setup assistant: what is installed and where
+│   │   ├── storage.rs      # JSON reading and folder listing
+│   │   ├── process.rs      # windowless processes with a timeout; live PID check
+│   │   └── js.rs           # JavaScript-style conversion rules (see "Design decisions")
+│   └── tests/              # integration tests with temporary folders
 ├── src-tauri/
-│   ├── src/main.rs         # comandos, laço de atualização, bandeja, barra, notificações
-│   ├── src/autostart.rs    # registro Run (Windows) e .desktop (Linux)
-│   ├── tauri.conf.json     # janela, CSP, empacotamento
-│   ├── capabilities/       # permissões mínimas da janela
+│   ├── src/main.rs         # commands, refresh loop, tray, bar, notifications
+│   ├── src/autostart.rs    # Run registry key (Windows) and .desktop file (Linux)
+│   ├── tauri.conf.json     # window, CSP, packaging
+│   ├── capabilities/       # minimal window permissions
 │   └── icons/
 ├── src/ui/
 │   ├── index.html
-│   ├── ui.js               # toda a interface
-│   ├── pulso-api.js        # camada fina sobre window.__TAURI__
+│   ├── ui.js               # the whole interface
+│   ├── pulso-api.js        # thin layer over window.__TAURI__
 │   ├── styles.css
-│   └── assets/             # fonte Inter (OFL), ícones da bandeja
-├── bridge/                 # pulso-bridge em Go
-├── scripts/                # builds e capturas de tela
+│   └── assets/             # Inter font (OFL), tray icons
+├── bridge/                 # pulso-bridge in Go
+├── scripts/                # builds and screenshots
 └── docs/
 ```
 
-## O ciclo de atualização
+## The refresh cycle
 
-Quando o aplicativo abre (`setup` em `src-tauri/src/main.rs`), duas threads são criadas:
+When the application opens (`setup` in `src-tauri/src/main.rs`), two threads are created:
 
-1. **Atualização** – faz uma leitura completa imediatamente (`refresh(&app, true)`) e depois repete a cada **2,5 segundos** (`INTERVAL`).
-2. **Observador da barra** – a cada **500 ms** confere se o modo barra de tarefas precisa ser reposicionado ou escondido (por exemplo, quando um jogo entra em tela cheia no Windows).
+1. **Refresh** – does a full read immediately (`refresh(&app, true)`) and then repeats every **2.5 seconds** (`INTERVAL`).
+2. **Bar watcher** – every **500 ms**, checks whether taskbar mode needs to be repositioned or hidden (for example, when a game goes full screen on Windows).
 
-Cada `refresh` segue estes passos:
+Each `refresh` follows these steps:
 
-1. Tenta pegar a trava `reading` com `try_lock`. Se outra leitura ainda estiver em andamento e esta não for forçada, ela é simplesmente pulada. Assim, um disco lento nunca empilha leituras.
-2. Chama `monitor.collect(now, force)` e descobre, para cada agente, onde as integrações devem ser instaladas (`monitor.target`). As duas chamadas rodam dentro de `catch_unwind`: se algo inesperado acontecer, o app continua aberto e mostra um aviso no rodapé em vez de fechar.
-3. Calcula quais notificações são novas (`pending_notices`) e quantas sessões estão aguardando você.
-4. Atualiza o ícone da bandeja **só quando** esse número muda: o ícone normal ou o ícone com destaque e a dica "N aguardando".
-5. Mostra as notificações do sistema e emite o evento `pulso:state` com o estado completo para a interface.
+1. It tries to take the `reading` lock with `try_lock`. If another read is still in progress and this one is not forced, it is simply skipped. That way, a slow disk never piles up reads.
+2. It calls `monitor.collect(now, force)` and finds out, for each agent, where the integrations should be installed (`monitor.target`). Both calls run inside `catch_unwind`: if something unexpected happens, the app stays open and shows a warning in the footer instead of closing.
+3. It works out which notifications are new (`pending_notices`) and how many sessions are waiting for you.
+4. It updates the tray icon **only when** that number changes: the normal icon, or the highlighted icon with the tooltip "Pulso · N sessions waiting".
+5. It shows the system notifications and emits the `pulso:state` event with the full state to the interface.
 
-O botão de atualizar da interface chama o comando `refresh`, que força uma nova varredura das pastas.
+The interface's refresh button calls the `refresh` command, which forces a new scan of the folders.
 
-## Fontes: onde os históricos são procurados
+## Sources: where histories are looked for
 
-Uma **fonte** (`Source`) é um lugar com as três pastas de agentes: a do Claude, a do Codex e a do Gemini. `core/src/sources.rs` monta a lista de fontes:
+A **source** (`Source`) is a place with the three agent folders: the Claude one, the Codex one and the Gemini one. `core/src/sources.rs` builds the list of sources:
 
-| Fonte | Como é encontrada |
+| Source | How it is found |
 | --- | --- |
-| **Este computador** (`local`) | A pasta pessoal (`home_dir`) com `.claude`, `.codex` e `.gemini`. As variáveis `CLAUDE_CONFIG_DIR`, `CODEX_HOME` e `GEMINI_CLI_HOME` são respeitadas quando existem. |
-| **Distros do WSL** (só Windows) | `wsl.exe --list --running --quiet` lista as distros **que já estão ligadas**. Para cada uma, o Pulso procura as pastas pessoais em `\\wsl.localhost\<distro>\home\*` (e `\\wsl$\...` como alternativa) e em `/root`. A lista é refeita a cada **60 s** (`DISCOVERY_INTERVAL`) ou quando você pede. Defina `PULSO_WSL=0` para desligar essa busca. |
-| **Pastas escolhidas** | Em Preferências → Suas IAs você pode adicionar uma pasta (um backup, outro usuário, um disco externo). `scan::custom_source` aceita uma pasta pessoal que contenha `.claude`, `.codex` ou `.gemini`, ou a própria pasta de um agente, desde que ela tenha os arquivos que só esse agente cria (veja "marcadores" abaixo). |
+| **This computer** (`local`) | The home folder (`home_dir`) with `.claude`, `.codex` and `.gemini`. The `CLAUDE_CONFIG_DIR`, `CODEX_HOME` and `GEMINI_CLI_HOME` variables are honored when set. |
+| **WSL distros** (Windows only) | `wsl.exe --list --running --quiet` lists the distros that are **already running**. For each one, Pulso looks for home folders in `\\wsl.localhost\<distro>\home\*` (and `\\wsl$\...` as a fallback) and in `/root`. The list is rebuilt every **60 s** (`DISCOVERY_INTERVAL`) or when you ask. Set `PULSO_WSL=0` to turn this search off. |
+| **Chosen folders** | In Preferences → Your AI tools you can add a folder (a backup, another user, an external drive). `scan::custom_source` accepts a home folder that contains `.claude`, `.codex` or `.gemini`, or an agent's own folder, as long as it has the files that only that agent creates (see "markers" below). |
 
-**O Pulso nunca liga uma distro do WSL sozinho.** Listar distros paradas (`all_distros`) não as inicia. A única função que inicia uma distro é `wake_distro`, e ela só roda quando você clica no botão correspondente do assistente. O nome recebido é validado antes de ser passado ao `wsl.exe`.
+**Pulso never starts a WSL distro on its own.** Listing stopped distros (`all_distros`) does not start them. The only function that starts a distro is `wake_distro`, and it only runs when you click the corresponding button in the setup assistant. The name it receives is validated before being passed to `wsl.exe`.
 
-Fontes duplicadas (por exemplo, uma pasta escolhida que aponta para a mesma pasta local) são detectadas por `same_logs` e ignoradas.
+Duplicate sources (for example, a chosen folder that points to the same local folder) are detected by `same_logs` and ignored.
 
-## O monitor: de arquivos para linhas
+## The monitor: from files to rows
 
-`LocalMonitor` (`core/src/monitor.rs`) guarda entre uma atualização e outra:
+`LocalMonitor` (`core/src/monitor.rs`) keeps the following from one refresh to the next:
 
-- `readers`: um leitor incremental por arquivo de histórico e por agente.
-- `index`: a lista de arquivos recentes de cada agente.
-- `known`: o que já se sabe de cada fonte (sessões ao vivo, aprovações, limites).
+- `readers`: one incremental reader per history file and per agent.
+- `index`: the list of recent files for each agent.
+- `known`: what is already known about each source (live sessions, approvals, limits).
 
-### 1. Indexação
+### 1. Indexing
 
-Uma nova varredura de pastas acontece quando a atualização é forçada, quando ainda não há índice, ou a cada **8 segundos** (`SCAN_INTERVAL`). Para cada fonte e agente, `index_sessions` lista os arquivos:
+A new folder scan happens when the refresh is forced, when there is no index yet, or every **8 seconds** (`SCAN_INTERVAL`). For each source and agent, `index_sessions` lists the files:
 
-| Agente | Arquivos |
+| Agent | Files |
 | --- | --- |
-| Claude Code | `<claude>/projects/**/*.jsonl` (os subagentes, "sidechains", são marcados para não virarem linhas próprias) |
-| Codex | `<codex>/sessions/AAAA/MM/DD/*.jsonl` |
-| Gemini CLI | `<gemini>/tmp/<projeto>/chats/session-*.json` |
+| Claude Code | `<claude>/projects/**/*.jsonl` (subagents, "sidechains", are flagged so they don't become rows of their own) |
+| Codex | `<codex>/sessions/YYYY/MM/DD/*.jsonl` |
+| Gemini CLI | `<gemini>/tmp/<project>/chats/session-*.json` |
 
-Só entram arquivos modificados nos **últimos 7 dias** (`RECENT`), ordenados do mais novo para o mais antigo e limitados a **180 por agente** (`MAX_FILES`). Se o limite cortar arquivos do dia de hoje, o total é marcado como **parcial** e a interface mostra isso.
+Only files modified in the **last 7 days** (`RECENT`) are included, sorted from newest to oldest and capped at **180 per agent** (`MAX_FILES`). If the cap cuts off files from today, the total is marked as **partial** and the interface shows it.
 
-### 2. Leitura incremental
+### 2. Incremental reading
 
-`update_logs` mantém um leitor só para os arquivos do índice. Cada leitor lembra até onde já leu e, a cada ciclo, lê **só o que foi acrescentado**, em blocos de **512 KiB** (`CHUNK_SIZE`). Na primeira vez, arquivos grandes são lidos a partir do fim e o começo (os primeiros **96 KiB**, `HEAD_SIZE`) é lido para pegar o nome e o projeto da sessão.
+`update_logs` keeps a reader only for the files in the index. Each reader remembers how far it has read and, on each cycle, reads **only what was appended**, in **512 KiB** chunks (`CHUNK_SIZE`). The first time, large files are read from the end, and the beginning (the first **96 KiB**, `HEAD_SIZE`) is read to get the session's name and project.
 
-Proteções:
+Safeguards:
 
-- Se o arquivo ficou **menor** do que a posição salva, ou se o **inode mudou** (o arquivo foi recriado), o leitor recomeça do zero.
-- Uma linha maior que **3 MiB** (`MAX_LINE`) é descartada em vez de travar a memória.
-- Um erro de leitura descarta o leitor; ele é recriado no próximo ciclo.
-- Leitores de arquivos que saíram do índice são liberados.
+- If the file became **smaller** than the saved position, or if the **inode changed** (the file was recreated), the reader starts over from zero.
+- A line longer than **3 MiB** (`MAX_LINE`) is discarded instead of tying up memory.
+- A read error discards the reader; it is recreated on the next cycle.
+- Readers for files that left the index are released.
 
-### 3. Agregação
+### 3. Aggregation
 
-Para cada fonte ativa, o monitor também lê as sessões ao vivo do Claude, os pedidos de aprovação do Codex e o `limits.json` (veja as próximas seções). Depois:
+For each active source, the monitor also reads Claude's live sessions, Codex's approval requests and `limits.json` (see the next sections). Then:
 
-1. Sessões ao vivo e aprovações de várias fontes são unidas pelo registro mais recente (`at`). Para os limites, vence o relatório mais novo.
-2. Cada sessão vira uma ou mais **linhas** de atividade (`Activity`) com tipo `working` (em andamento), `waiting` (aguardando você), `done` (concluída) ou `error`.
-3. Subagentes não viram linhas e sessões repetidas são unidas.
-4. Linhas em aberto (em andamento ou aguardando) aparecem primeiro, e o histórico é limitado a **70 linhas**.
-5. Uma sessão sem novidade há mais de **90 minutos** (`ACTIVE_TIMEOUT`) deixa de ser considerada "em andamento".
-6. A lista `sources` informa à interface de quais lugares vieram os dados, como "Windows" ou "Ubuntu".
+1. Live sessions and approvals from several sources are merged by the most recent record (`at`). For limits, the newest report wins.
+2. Each session becomes one or more activity **rows** (`Activity`) of kind `working` (in progress), `waiting` (waiting for you), `done` (completed) or `error`.
+3. Subagents do not become rows, and repeated sessions are merged.
+4. Open rows (in progress or waiting) appear first, and the history is capped at **70 rows**.
+5. A session with nothing new for more than **90 minutes** (`ACTIVE_TIMEOUT`) is no longer considered "in progress".
+6. The `sources` list tells the interface which places the data came from, such as "Windows" or "Ubuntu".
 
-O resultado é um `Snapshot` com `providers` (cartões), `rows` (atividade) e `sources`.
+The result is a `Snapshot` with `providers` (cards), `rows` (activity) and `sources`.
 
-## Leitores de cada agente
+## Per-agent readers
 
-`core/src/readers.rs` transforma cada registro em mudanças na sessão (`Session`):
+`core/src/readers.rs` turns each record into changes to the session (`Session`):
 
-| Evento no histórico | Efeito |
+| Event in the history | Effect |
 | --- | --- |
-| Mensagem sua ou uso de ferramenta | Sessão **em andamento** |
-| Resposta final do assistente | Linha **concluída**, com o texto da resposta |
-| Erro da API ou do turno | Linha **com erro** |
-| Claude: `AskUserQuestion` sem resposta | **Aguardando você** (motivo `input`) |
-| Claude: `ExitPlanMode` sem resposta | **Aguardando aprovação do plano** (motivo `approval`) |
-| Codex: `request_user_input` sem resposta | **Aguardando você** (motivo `input`) |
-| Codex: `event_msg` → `token_count` | Soma de tokens e limites (`rate_limits.primary` = janela curta, `secondary` = semanal) |
-| Gemini: arquivo `session-*.json` | Mensagens e `tokens.total` de cada resposta |
+| A message from you or a tool use | Session **in progress** |
+| The assistant's final response | **Completed** row, with the response text |
+| API or turn error | **Error** row |
+| Claude: unanswered `AskUserQuestion` | **Waiting for you** (reason `input`) |
+| Claude: unanswered `ExitPlanMode` | **Waiting for approval** of the plan (reason `approval`) |
+| Codex: unanswered `request_user_input` | **Waiting for you** (reason `input`) |
+| Codex: `event_msg` → `token_count` | Token sum and limits (`rate_limits.primary` = short window, `secondary` = weekly) |
+| Gemini: `session-*.json` file | Messages and `tokens.total` of each response |
 
-Os textos são limpos antes de chegar à tela: as marcações internas são removidas, os espaços são normalizados e o tamanho é limitado. Cada sessão guarda no máximo as **16** últimas entradas de histórico.
+Text is cleaned before it reaches the screen: internal markup is removed, whitespace is normalized and the length is limited. Each session keeps at most the last **16** history entries.
 
-## Como os números são calculados
+## How the numbers are calculated
 
-| Agente | Tokens do dia | Limites |
+| Agent | Today's tokens | Limits |
 | --- | --- | --- |
-| **Claude Code** | Soma de `input_tokens + output_tokens + cache_creation_input_tokens + cache_read_input_tokens` de cada resposta. Cada `message.id` é contado **uma vez**, porque o Claude grava a mesma resposta em várias linhas. | Os arquivos de histórico não trazem os limites. Eles só aparecem com a integração opcional "Limites do Claude Code", que lê o que o próprio Claude Code passa para a barra de status. |
-| **Codex** | A diferença entre um `total_token_usage.total_tokens` e o anterior. Depois de uma leitura truncada, o próximo total vira a nova base, para não contar tudo de novo. | `rate_limits` do próprio histórico: `primary` (janela de 5 h) e `secondary` (semanal), com o percentual usado e o horário de reinício. |
-| **Gemini CLI** | `tokens.total` de cada resposta. | Não informados pelo Gemini CLI. |
+| **Claude Code** | Sum of `input_tokens + output_tokens + cache_creation_input_tokens + cache_read_input_tokens` of each response. Each `message.id` is counted **once**, because Claude writes the same response on several lines. | The history files do not carry the limits. They only appear with the optional "Claude Code limits" integration, which reads what Claude Code itself passes to the status line. |
+| **Codex** | The difference between one `total_token_usage.total_tokens` and the previous one. After a truncated read, the next total becomes the new baseline, so that everything is not counted again. | `rate_limits` from the history itself: `primary` (5 h window) and `secondary` (weekly), with the percentage used and the reset time. |
+| **Gemini CLI** | `tokens.total` of each response. | Not reported by Gemini CLI. |
 
-"Hoje" é o dia no fuso horário do seu computador (`js::local_day`). Um limite é considerado **desatualizado** quando o horário de reinício já passou ou, se não houver horário, quando o último relatório tem mais de 7 dias. A interface mostra esse estado em vez de um número velho.
+"Today" is the day in your computer's time zone (`js::local_day`). A limit is considered **stale** when the reset time has already passed or, if there is no time, when the last report is more than 7 days old. The interface shows that state instead of an old number.
 
-## Sessões ao vivo e pedidos de aprovação
+## Live sessions and approval requests
 
 ### Claude Code
 
-O Claude Code grava um arquivo por sessão aberta em `<claude>/sessions/*.json`, com `sessionId`, `pid` e `status`. O Pulso considera a sessão viva quando:
+Claude Code writes one file per open session in `<claude>/sessions/*.json`, with `sessionId`, `pid` and `status`. Pulso considers the session alive when:
 
-- **No mesmo sistema**: o processo `pid` existe. No Linux, sessões de outro *namespace* de PID (outro contêiner) são ignoradas.
-- **No WSL, visto do Windows**: o Windows não consegue consultar processos do Linux, então o Pulso lê `\\wsl.localhost\<distro>\proc\<pid>\stat` e confere se o horário de início bate com o `procStart` gravado. Assim, um PID reaproveitado por outro programa não é confundido com a sessão.
+- **On the same system:** the `pid` process exists. On Linux, sessions from another PID *namespace* (another container) are ignored.
+- **On WSL, seen from Windows:** Windows cannot query Linux processes, so Pulso reads `\\wsl.localhost\<distro>\proc\<pid>\stat` and checks that the start time matches the recorded `procStart`. That way, a PID reused by another program is not mistaken for the session.
 
-Uma sessão viva com `status: "waiting"` mais recente que o último progresso vira **aguardando você** (motivo `attention`).
+A live session with `status: "waiting"` more recent than the last progress becomes **waiting for you** (reason `attention`).
 
 ### Codex
 
-O Codex não grava um pedido de aprovação no histórico enquanto espera. Com a integração "Aprovações do Codex" ligada, o hook `PermissionRequest` chama a ponte, que grava `<codex>/pulso/approvals/<sha256(sessão)>.json`. O Pulso lê esses arquivos e mostra a sessão como **aguardando aprovação** (motivo `approval`). Quando a sessão volta a andar, a linha some.
+Codex does not write an approval request to the history while it waits. With the "Codex approvals" integration turned on, the `PermissionRequest` hook calls the bridge, which writes `<codex>/pulso/approvals/<sha256(session)>.json`. Pulso reads these files and shows the session as **waiting for approval** (reason `approval`). When the session moves on again, the row disappears.
 
-## Integrações opcionais e a ponte
+## Optional integrations and the bridge
 
-As integrações ficam **desligadas** até você clicar em "Ativar" em Preferências. Elas existem porque dois dados não aparecem nos históricos: os limites do Claude e os pedidos de aprovação do Codex.
+The integrations stay **off** until you click "Enable" in Preferences. They exist because two pieces of data do not appear in the histories: Claude's limits and Codex's approval requests.
 
-### A ponte (`bridge/`)
+### The bridge (`bridge/`)
 
-Um executável Go sem dependências, compilado com `CGO_ENABLED=0 go build -trimpath -ldflags="-s -w"`. As cópias para Linux e Windows vão embutidas no Pulso. Ao ativar uma integração, a cópia certa é gravada em `<pasta do agente>/pulso/pulso-bridge` (ou `.exe`) com permissão `0700`. No WSL, a permissão é aplicada com `wsl.exe -d <distro> --exec chmod 700`.
+A Go executable with no dependencies, compiled with `CGO_ENABLED=0 go build -trimpath -ldflags="-s -w"`. The Linux and Windows copies are embedded in Pulso. When you enable an integration, the right copy is written to `<agent folder>/pulso/pulso-bridge` (or `.exe`) with `0700` permissions. On WSL, the permission is applied with `wsl.exe -d <distro> --exec chmod 700`.
 
-| Verbo | Quem chama | O que faz |
+| Verb | Who calls it | What it does |
 | --- | --- | --- |
-| `claude-status` | Claude Code, como comando da barra de status | Lê o JSON da entrada padrão e grava `pulso/limits.json` com `five_hour`, `seven_day` e `spend_limit`. Depois **repassa a mesma entrada para a barra de status que você já tinha**, para ela continuar aparecendo igual. |
-| `codex-approval` | Codex, pelo hook `PermissionRequest` | Grava `pulso/approvals/<sha256(sessão)>.json` com o horário, o nome da pasta do projeto (**só o nome final**, não o caminho) e no máximo 700 caracteres da mensagem. |
+| `claude-status` | Claude Code, as the status line command | Reads the JSON from standard input and writes `pulso/limits.json` with `five_hour`, `seven_day` and `spend_limit`. Then it **passes the same input on to the status line you already had**, so it keeps showing up the same way. |
+| `codex-approval` | Codex, through the `PermissionRequest` hook | Writes `pulso/approvals/<sha256(session)>.json` with the time, the project folder name (**only the final name**, not the path) and at most 700 characters of the message. |
 
-A ponte lê no máximo **8 MB** da entrada, cria pastas com permissão `0700` e nunca acessa a rede.
+The bridge reads at most **8 MB** of input, creates folders with `0700` permissions and never accesses the network.
 
-### Como a configuração é alterada (`core/src/integrations.rs`)
+### How the configuration is changed (`core/src/integrations.rs`)
 
 **Claude Code:** `settings.json` → `statusLine`.
 
-- **Ao ativar:** a barra de status atual é copiada para `pulso/statusline.json` e substituída pelo comando da ponte.
-- **Barra que não é um comando:** se a sua barra de status não for do tipo comando, a integração **se recusa** a substituí-la.
-- **Ao desativar:** a barra de status original é restaurada do backup e o `limits.json` é apagado.
+- **When enabling:** the current status line is copied to `pulso/statusline.json` and replaced with the bridge command.
+- **A status line that is not a command:** if your status line is not of the command type, the integration **refuses** to replace it.
+- **When disabling:** the original status line is restored from the backup and `limits.json` is deleted.
 
 **Codex:** `hooks.json` → `hooks.PermissionRequest`.
 
-- **Ao ativar:** é acrescentada **uma** entrada `{type: "command", command, timeout: 3, statusMessage: "Pulso"}`.
-- **Ao desativar:** só essa entrada é removida. Os seus outros hooks ficam como estavam.
+- **When enabling:** **one** entry `{type: "command", command, timeout: 3, statusMessage: "Pulso"}` is added.
+- **When disabling:** only that entry is removed. Your other hooks stay as they were.
 
-Garantias para os dois casos:
+Guarantees for both cases:
 
-- O arquivo é lido de novo imediatamente antes de gravar. Se mudou nesse meio-tempo (por exemplo, porque você o editou), a gravação é cancelada.
-- A permissão original do arquivo é mantida.
-- No Windows, o comando passa por `powershell.exe -NoLogo -NoProfile -NonInteractive -EncodedCommand`, para que caminhos com espaços ou acentos funcionem sem problemas de aspas.
-- A integração é instalada na fonte que você mais usa: a que tem o histórico modificado mais recentemente (`monitor.target`). A interface mostra onde ela foi instalada, por exemplo "Ubuntu".
+- The file is read again immediately before writing. If it changed in the meantime (for example, because you edited it), the write is canceled.
+- The file's original permissions are kept.
+- On Windows, the command goes through `powershell.exe -NoLogo -NoProfile -NonInteractive -EncodedCommand`, so that paths with spaces or accented characters work without quoting problems.
+- The integration is installed in the source you use most: the one with the most recently modified history (`monitor.target`). The interface shows where it was installed, for example "Ubuntu".
 
-## O assistente de configuração (scan)
+## The setup assistant (scan)
 
-`core/src/scan.rs` responde "quais IAs você usa e onde", sem mudar nada:
+`core/src/scan.rs` answers "which AI tools do you use and where", without changing anything:
 
-| Estado | Significado |
+| State | Meaning |
 | --- | --- |
-| `found` | Há histórico de conversas: o Pulso já mostra os dados. |
-| `installed` | O programa está instalado, mas ainda não há conversas. |
-| `missing` | Não foi encontrado. |
+| `found` | There is conversation history: Pulso already shows the data. |
+| `installed` | The program is installed, but there are no conversations yet. |
+| `missing` | It was not found. |
 
-Um agente conta como **instalado** quando qualquer um destes aparece:
+An agent counts as **installed** when any one of these shows up:
 
-- **O programa** (`claude`, `codex` ou `gemini`): no `PATH`, `~/.local/bin`, `~/.claude/local`, `~/.bun/bin`, `~/.npm-global/bin`, `%APPDATA%\npm`, `/usr/local/bin` ou `/opt/homebrew/bin`.
-- **A extensão de editor:** `anthropic.claude-code-*` ou `openai.chatgpt-*` em `.vscode`, `.vscode-insiders`, `.cursor`, `.windsurf` ou `.vscode-server`.
-- **O aplicativo de desktop do Claude:** `%LOCALAPPDATA%\AnthropicClaude`, `%APPDATA%\Claude` ou `~/.config/Claude`.
-- **Arquivos que só o agente cria:**
+- **The program** (`claude`, `codex` or `gemini`): on the `PATH`, in `~/.local/bin`, `~/.claude/local`, `~/.bun/bin`, `~/.npm-global/bin`, `%APPDATA%\npm`, `/usr/local/bin` or `/opt/homebrew/bin`.
+- **The editor extension:** `anthropic.claude-code-*` or `openai.chatgpt-*` in `.vscode`, `.vscode-insiders`, `.cursor`, `.windsurf` or `.vscode-server`.
+- **The Claude desktop app:** `%LOCALAPPDATA%\AnthropicClaude`, `%APPDATA%\Claude` or `~/.config/Claude`.
+- **Files that only the agent creates:**
 
-| Agente | Marcadores |
+| Agent | Markers |
 | --- | --- |
 | Claude Code | `history.jsonl`, `settings.json`, `.credentials.json`, `statsig` |
 | Codex | `config.toml`, `auth.json`, `history.jsonl`, `version.json` |
 | Gemini CLI | `settings.json`, `oauth_creds.json`, `google_accounts.json`, `installation_id` |
 
-O Pulso só verifica se esses arquivos **existem**. O conteúdo deles (incluindo credenciais) nunca é lido.
+Pulso only checks whether these files **exist**. Their contents (including credentials) are never read.
 
-O scan também informa quais distros do WSL estão desligadas, para o assistente oferecer "Ligar e procurar".
+The scan also reports which WSL distros are not running, so that the setup assistant can offer "Start and search".
 
-## O aplicativo Tauri
+## The Tauri application
 
-### Comandos expostos para a interface
+### Commands exposed to the interface
 
-| Comando | O que faz |
+| Command | What it does |
 | --- | --- |
-| `state` | Devolve o último estado calculado. |
-| `refresh` | Força uma nova leitura completa. |
-| `preference` | Altera uma preferência. Só as chaves e os tipos conhecidos são aceitos (`valid_preference`). |
-| `integrate` | Liga ou desliga uma integração. |
-| `scan` | Roda o assistente. |
-| `wake_distro` | Liga uma distro do WSL (só por clique). |
-| `pick_folder` / `remove_folder` | Adiciona ou remove uma pasta escolhida. |
-| `minimize`, `move_bar`, `quit` | Controle da janela e da barra. |
+| `state` | Returns the last computed state. |
+| `refresh` | Forces a new full read. |
+| `preference` | Changes a preference. Only known keys and types are accepted (`valid_preference`). |
+| `integrate` | Turns an integration on or off. |
+| `scan` | Runs the setup assistant. |
+| `wake_distro` | Starts a WSL distro (only on click). |
+| `pick_folder` / `remove_folder` | Adds or removes a chosen folder. |
+| `minimize`, `move_bar`, `quit` | Window and bar control. |
 
-### Segurança da janela
+### Window security
 
-- **CSP restrita:** `default-src 'none'`. Scripts, estilos, imagens e fontes só podem vir do próprio app, e conexões só são permitidas para a ponte IPC do Tauri. Não há nenhum recurso remoto, nem mesmo fontes.
-- **Capabilities mínimas:** `core:default` e `core:window:allow-start-dragging`. A interface não tem acesso ao sistema de arquivos, a processos nem ao shell, e só consegue chamar os comandos da tabela acima.
-- **Plugins:** `single-instance` (abrir de novo só foca a janela existente), `notification` e `dialog` (para escolher pastas).
+- **Strict CSP:** `default-src 'none'`. Scripts, styles, images and fonts can only come from the app itself, and connections are only allowed to the Tauri IPC bridge. There are no remote resources at all, not even fonts.
+- **Minimal capabilities:** `core:default` and `core:window:allow-start-dragging`. The interface has no access to the file system, to processes or to the shell, and can only call the commands in the table above.
+- **Plugins:** `single-instance` (opening it again just focuses the existing window), `notification` and `dialog` (for choosing folders).
 
-### Bandeja, notificações e modos de janela
+### Tray, notifications and window modes
 
-- **Bandeja:** "Abrir Pulso", "Sempre no topo", "Modo barra de tarefas" e "Sair do Pulso". Um clique com o botão esquerdo abre a janela.
-- **Notificações:** são mostradas para linhas `waiting`, `done` ou `error` dos últimos **45 segundos**, no máximo **3 por ciclo**. Elas usam os títulos "Sessão aguardando", "Resposta concluída" e "A sessão encontrou um erro". No Windows, o app se registra em `HKCU\Software\Classes\AppUserModelId\io.pulsodesktop.app` para que as notificações mostrem o nome e o ícone do Pulso.
-- **Modo discreto:** a janela vira um carrossel só com os cartões de consumo que você marcou.
-- **Modo barra de tarefas:** uma faixa da altura da barra do sistema, que pode ser arrastada horizontalmente (`move_bar`). A posição fica salva em `barX`. No Windows, a faixa se esconde quando outro programa está em tela cheia (`desktop::fullscreen`).
-- **Modo privado:** a opção "Ocultar projetos" apaga a mensagem, o nome e o projeto das linhas **antes** de enviá-las à interface (`state_value`). Assim, esses textos nem chegam à janela.
+- **Tray:** "Open Pulso", "Always on top", "Taskbar mode" and "Quit Pulso". A left click opens the window.
+- **Notifications:** shown for `waiting`, `done` or `error` rows from the last **45 seconds**, at most **3 per cycle**. They use the titles "Session waiting", "Response complete" and "The session hit an error". On Windows, the app registers itself under `HKCU\Software\Classes\AppUserModelId\io.pulsodesktop.app` so that notifications show Pulso's name and icon.
+- **Discreet mode:** the window becomes a carousel with only the usage cards you selected.
+- **Taskbar mode:** a strip the height of the system taskbar, which can be dragged horizontally (`move_bar`). The position is saved in `barX`. On Windows, the strip hides when another program is full screen (`desktop::fullscreen`).
+- **Private mode:** the "Hide projects" option erases the rows' message, name and project **before** sending them to the interface (`state_value`). That way, this text never even reaches the window.
 
-### Início automático (`autostart.rs`)
+### Start at login (`autostart.rs`)
 
-- **Windows:** valor `Pulso` em `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` com `"<caminho do exe>" --autostart`. Não exige administrador.
-- **Linux:** `$XDG_CONFIG_HOME/autostart/pulso.desktop` (ou `~/.config/autostart/`). Quando o Pulso roda como AppImage, o caminho gravado é o do AppImage (`$APPIMAGE`), não o da pasta temporária de montagem. O caminho é escapado conforme a especificação de *desktop entries*.
-- **Ao iniciar com `--autostart`:** o Pulso abre direto na bandeja, sem mostrar a janela, quando a bandeja está disponível e o modo barra está desligado.
+- **Windows:** a `Pulso` value in `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` with `"<exe path>" --autostart`. It does not require administrator rights.
+- **Linux:** `$XDG_CONFIG_HOME/autostart/pulso.desktop` (or `~/.config/autostart/`). When Pulso runs as an AppImage, the path written is that of the AppImage (`$APPIMAGE`), not that of the temporary mount folder. The path is escaped according to the *desktop entries* specification.
+- **When starting with `--autostart`:** Pulso opens straight to the tray, without showing the window, when the tray is available and taskbar mode is off.
 
-## A interface
+## The interface
 
-`src/ui` é HTML, CSS e JavaScript puro, sem framework, sem bundler e sem dependências de npm. `pulso-api.js` é uma camada fina sobre `window.__TAURI__` (`invoke` e `listen`). `ui.js` recebe o estado e redesenha:
+`src/ui` is plain HTML, CSS and JavaScript, with no framework, no bundler and no npm dependencies. `pulso-api.js` is a thin layer over `window.__TAURI__` (`invoke` and `listen`). `ui.js` receives the state and redraws:
 
-- **Consumo:** um cartão por agente com tokens de hoje, as barras dos limites e "reinicia em…". Logo abaixo fica a atividade recente.
-- **Atividade:** a lista completa, com os filtros Todas, Aguardando, Em andamento e Concluídas.
-- **Preferências** e o **assistente** são `<dialog>` nativos.
+- **Usage:** one card per agent with today's tokens, the limit bars and "Resets …". Recent activity sits just below.
+- **Activity:** the full list, with the All, Waiting, In progress and Completed filters.
+- **Preferences** and the **setup assistant** are native `<dialog>` elements.
 
-A fonte Inter vai junto com o app (`assets/inter.woff2`, licença OFL em `assets/Inter-OFL.txt`), porque a CSP não permite baixar fontes.
+The Inter font ships with the app (`assets/inter.woff2`, OFL license in `assets/Inter-OFL.txt`), because the CSP does not allow downloading fonts.
 
-As capturas de tela de `docs/screenshots` são geradas por `scripts/screenshots.cjs`: a interface roda num Chromium headless com um `__TAURI__` falso e dados inventados. Nenhum dado real aparece nelas.
+The screenshots in `docs/screenshots` are generated by `scripts/screenshots.cjs`: the interface runs in a headless Chromium with a fake `__TAURI__` and made-up data. No real data appears in them.
 
-## Preferências e arquivos do próprio Pulso
+## Preferences and Pulso's own files
 
-| Arquivo | Conteúdo |
+| File | Contents |
 | --- | --- |
-| `<config do app>/settings.json` | Preferências, gravadas com permissão `0600`. No Windows fica em `%APPDATA%\io.pulsodesktop.app\` e no Linux em `~/.config/io.pulsodesktop.app/`. |
-| `<dados locais do app>/bridges/` | As cópias da ponte extraídas do executável, usadas ao ativar uma integração. |
+| `<app config>/settings.json` | Preferences, written with `0600` permissions. On Windows it is in `%APPDATA%\io.pulsodesktop.app\` and on Linux in `~/.config/io.pulsodesktop.app/`. |
+| `<app local data>/bridges/` | The copies of the bridge extracted from the executable, used when enabling an integration. |
 
-Chaves de `settings.json`:
+Keys in `settings.json`:
 
-| Chave | Padrão | Significado |
+| Key | Default | Meaning |
 | --- | --- | --- |
-| `pinned` | `true` | Sempre no topo |
-| `notifications` | `true` | Notificações do sistema |
-| `private` | `false` | Ocultar projetos |
-| `discreet` | `false` | Modo discreto |
-| `taskbar` | `false` | Modo barra de tarefas |
-| `autostart` | `false` | Iniciar com o sistema |
-| `barX` | – | Posição horizontal da barra |
-| `discreetCards` | todos | Cartões que aparecem no carrossel |
-| `setupDone` | `false` | Se o assistente já foi concluído |
-| `folders` | `[]` | Pastas escolhidas por você |
+| `pinned` | `true` | Always on top |
+| `notifications` | `true` | System notifications |
+| `private` | `false` | Hide projects |
+| `discreet` | `false` | Discreet mode |
+| `taskbar` | `false` | Taskbar mode |
+| `autostart` | `false` | Start at login |
+| `barX` | – | Horizontal position of the bar |
+| `discreetCards` | all | Cards that appear in the carousel |
+| `setupDone` | `false` | Whether the setup assistant has been completed |
+| `folders` | `[]` | Folders chosen by you |
 
-A lista completa do que é lido e gravado, e como apagar tudo, está em [PRIVACY.md](PRIVACY.md).
+The full list of what is read and written, and how to delete everything, is in [PRIVACY.md](PRIVACY.md).
 
-## Decisões de projeto
+## Design decisions
 
-- **Só leitura dos históricos.** O Pulso nunca altera um arquivo de conversa. As únicas escritas fora da pasta do próprio app são as das integrações, que você liga explicitamente e que são desfeitas ao desligar.
-- **Nenhuma rede.** Não há telemetria, verificação de atualização nem chamada a APIs. Os limites vêm do que os próprios agentes já gravam ou repassam localmente.
-- **Leitura incremental.** Os históricos podem ter centenas de MB. Ler só o que foi acrescentado mantém o uso de CPU e disco próximo de zero mesmo com o ciclo de 2,5 s.
-- **`core` separado do app.** Toda a lógica é testável sem janela, sem Tauri e sem WebView.
-- **`js.rs`.** A primeira versão do Pulso foi escrita em JavaScript. As regras de conversão de valores (o que conta como "verdadeiro", como datas são lidas, comprimento em UTF-16) foram portadas exatamente, para que os números não mudassem na migração para Rust. Os testes de `js.rs` documentam essas regras.
-- **Executável único no Windows.** O CRT estático e o perfil de release (`lto`, `opt-level = "s"`, `strip`, `codegen-units = 1`) produzem um `Pulso.exe` que roda sem instalação. O WebView2 já faz parte do Windows 10 e do 11.
-- **Processos sem janela e com tempo limite.** Toda chamada a `wsl.exe`, `reg.exe` ou `powershell.exe` passa por `process::run_hidden`, que esconde a janela de console, esvazia as saídas em threads separadas e encerra o processo depois do tempo limite.
+- **Histories are read-only.** Pulso never changes a conversation file. The only writes outside the app's own folder are those of the integrations, which you turn on explicitly and which are undone when you turn them off.
+- **No network.** There is no telemetry, update check or API call. The limits come from what the agents themselves already write or pass along locally.
+- **Incremental reading.** Histories can be hundreds of MB. Reading only what was appended keeps CPU and disk usage close to zero even with the 2.5 s cycle.
+- **`core` separate from the app.** All the logic is testable without a window, without Tauri and without a WebView.
+- **`js.rs`.** The first version of Pulso was written in JavaScript. The value conversion rules (what counts as "truthy", how dates are read, length in UTF-16) were ported exactly, so that the numbers would not change in the migration to Rust. The tests in `js.rs` document these rules.
+- **Single executable on Windows.** The static CRT and the release profile (`lto`, `opt-level = "s"`, `strip`, `codegen-units = 1`) produce a `Pulso.exe` that runs without installation. WebView2 is already part of Windows 10 and 11.
+- **Windowless processes with a timeout.** Every call to `wsl.exe`, `reg.exe` or `powershell.exe` goes through `process::run_hidden`, which hides the console window, drains the outputs on separate threads and kills the process after the timeout.
 
-## Limites conhecidos
+## Known limitations
 
-- **macOS:** o código compila, mas não é testado nem distribuído.
-- **Limites do Gemini:** o Gemini CLI não informa limites de uso, então o cartão dele mostra só os tokens.
-- **Limites do Claude:** dependem da integração opcional. Sem ela, o cartão mostra só os tokens.
-- **Formato dos históricos:** os formatos são internos de cada agente e podem mudar sem aviso. Quando um formato muda, abra uma issue com um trecho **anonimizado** do arquivo.
+- **macOS:** the code compiles, but it is not tested or distributed.
+- **Gemini limits:** Gemini CLI does not report usage limits, so its card shows only tokens.
+- **Claude limits:** they depend on the optional integration. Without it, the card shows only tokens.
+- **History formats:** the formats are internal to each agent and can change without notice. When a format changes, open an issue with an **anonymized** excerpt of the file.

@@ -1,83 +1,83 @@
-# Código de Conduta
+# Code of Conduct
 
-## Nosso compromisso
+## Our Pledge
 
-Nós, como membros, contribuidores e mantenedores, nos comprometemos a fazer da participação nesta comunidade uma experiência livre de assédio para todas as pessoas. Isso vale independentemente de idade, porte físico, deficiência visível ou invisível, etnia, características sexuais, identidade ou expressão de gênero, nível de experiência, escolaridade, nível socioeconômico, nacionalidade, aparência pessoal, raça, casta, cor, religião, identidade ou orientação sexual.
+We as members, contributors, and maintainers pledge to make participation in this community a harassment-free experience for everyone, regardless of age, body size, visible or invisible disability, ethnicity, sex characteristics, gender identity or expression, level of experience, education, socio-economic status, nationality, personal appearance, race, caste, color, religion, or sexual identity or orientation.
 
-Nos comprometemos a agir e interagir de maneiras que contribuam para uma comunidade aberta, acolhedora, diversa, inclusiva e saudável.
+We pledge to act and interact in ways that contribute to an open, welcoming, diverse, inclusive, and healthy community.
 
-## Nossos padrões
+## Our Standards
 
-Exemplos de comportamento que contribuem para um ambiente positivo:
+Examples of behavior that contributes to a positive environment:
 
-- Demonstrar empatia e gentileza com outras pessoas.
-- Respeitar opiniões, pontos de vista e experiências diferentes.
-- Dar e receber críticas construtivas de forma respeitosa.
-- Assumir responsabilidade, pedir desculpas a quem foi afetado pelos nossos erros e aprender com a experiência.
-- Focar no que é melhor para a comunidade como um todo, e não só para nós.
+- Demonstrating empathy and kindness toward other people.
+- Respecting differing opinions, viewpoints, and experiences.
+- Giving and receiving constructive criticism respectfully.
+- Taking responsibility, apologizing to those affected by our mistakes, and learning from the experience.
+- Focusing on what is best for the community as a whole, not just for ourselves.
 
-Exemplos de comportamento inaceitável:
+Examples of unacceptable behavior:
 
-- Linguagem ou imagens sexualizadas, e atenção ou investidas sexuais de qualquer tipo.
-- Comentários insultuosos ou depreciativos, provocações (*trolling*) e ataques pessoais ou políticos.
-- Assédio público ou privado.
-- Publicar informações privadas de outras pessoas, como endereço físico ou de e-mail, sem permissão explícita.
-- Outras condutas que poderiam ser consideradas inadequadas num ambiente profissional.
+- Sexualized language or imagery, and sexual attention or advances of any kind.
+- Insulting or derogatory comments, trolling, and personal or political attacks.
+- Public or private harassment.
+- Publishing others' private information, such as a physical or email address, without their explicit permission.
+- Other conduct which could be considered inappropriate in a professional setting.
 
-## Responsabilidades
+## Responsibilities
 
-O mantenedor é responsável por esclarecer e aplicar estes padrões. Ele vai tomar medidas corretivas, justas e adequadas diante de qualquer comportamento que considere inadequado, ameaçador, ofensivo ou prejudicial.
+The maintainer is responsible for clarifying and enforcing these standards and will take appropriate and fair corrective action in response to any behavior they consider inappropriate, threatening, offensive, or harmful.
 
-O mantenedor pode remover, editar ou rejeitar comentários, commits, código, edições na wiki, issues e outras contribuições que não estejam de acordo com este Código de Conduta. Quando for o caso, ele comunica os motivos da decisão.
+The maintainer may remove, edit, or reject comments, commits, code, wiki edits, issues, and other contributions that are not aligned with this Code of Conduct. When appropriate, they communicate the reasons for the decision.
 
-## Escopo
+## Scope
 
-Este Código de Conduta vale em todos os espaços da comunidade: issues, pull requests, discussões e revisões no repositório. Também vale quando alguém representa oficialmente o projeto em espaços públicos.
+This Code of Conduct applies in all community spaces: issues, pull requests, discussions, and reviews in the repository. It also applies when someone officially represents the project in public spaces.
 
-## Como denunciar
+## How to report
 
-Casos de comportamento abusivo, de assédio ou inaceitável podem ser denunciados de duas formas:
+Cases of abusive, harassing, or unacceptable behavior can be reported in two ways:
 
-- **Ao mantenedor, de forma privada**, pelo perfil [@tiagomaker](https://github.com/tiagomaker) no GitHub.
-- **Ao GitHub**, pela opção **Report content** que aparece no menu `…` de cada comentário, ou pelo formulário de [denúncia de abuso](https://github.com/contact/report-abuse).
+- **To the maintainer, privately**, through the [@tiagomaker](https://github.com/tiagomaker) profile on GitHub.
+- **To GitHub**, through the **Report content** option in the `…` menu of each comment, or through the [abuse report](https://github.com/contact/report-abuse) form.
 
-Todas as denúncias serão analisadas e investigadas com rapidez e imparcialidade. O mantenedor se compromete a respeitar a privacidade e a segurança de quem denuncia.
+All reports will be reviewed and investigated promptly and impartially. The maintainer commits to respecting the privacy and safety of the person reporting.
 
-## Diretrizes de aplicação
+## Enforcement Guidelines
 
-O mantenedor segue estas diretrizes para decidir as consequências de cada violação:
+The maintainer follows these guidelines to decide the consequences of each violation:
 
-### 1. Correção
+### 1. Correction
 
-**Impacto:** uso de linguagem inadequada ou outro comportamento considerado não profissional ou indesejado na comunidade.
+**Impact:** Use of inappropriate language or other behavior deemed unprofessional or unwelcome in the community.
 
-**Consequência:** um aviso privado do mantenedor, explicando a natureza da violação e por que o comportamento foi inadequado. Pode ser pedido um pedido público de desculpas.
+**Consequence:** A private notice from the maintainer, explaining the nature of the violation and why the behavior was inappropriate. A public apology may be requested.
 
-### 2. Advertência
+### 2. Warning
 
-**Impacto:** uma violação isolada ou uma série de ações.
+**Impact:** A single violation or a series of actions.
 
-**Consequência:** uma advertência, com consequências se o comportamento continuar. Durante um período definido, a pessoa não pode interagir com quem estiver envolvido, incluindo o mantenedor, sem ser chamada. Isso vale para os espaços da comunidade e para canais externos, como redes sociais. Violar esses termos pode levar a um banimento temporário ou permanente.
+**Consequence:** A warning, with consequences if the behavior continues. For a defined period, the person may not interact with those involved, including the maintainer, unless invited. This applies to community spaces and to external channels such as social media. Violating these terms may lead to a temporary or permanent ban.
 
-### 3. Banimento temporário
+### 3. Temporary Ban
 
-**Impacto:** uma violação grave dos padrões da comunidade, incluindo comportamento inadequado persistente.
+**Impact:** A serious violation of community standards, including sustained inappropriate behavior.
 
-**Consequência:** banimento temporário de qualquer interação ou comunicação pública com a comunidade, por um período definido. Durante esse tempo, a pessoa não pode interagir publicamente com quem estiver envolvido, incluindo o mantenedor, sem ser chamada. Violar esses termos pode levar a um banimento permanente.
+**Consequence:** A temporary ban from any interaction or public communication with the community for a defined period. During that time, the person may not interact publicly with those involved, including the maintainer, unless invited. Violating these terms may lead to a permanent ban.
 
-### 4. Banimento permanente
+### 4. Permanent Ban
 
-**Impacto:** um padrão de violação dos padrões da comunidade. Por exemplo: comportamento inadequado persistente, assédio a uma pessoa, ou agressão ou depreciação de grupos de pessoas.
+**Impact:** A pattern of violating community standards. For example: sustained inappropriate behavior, harassment of an individual, or aggression toward or disparagement of groups of people.
 
-**Consequência:** banimento permanente de qualquer tipo de interação pública com a comunidade.
+**Consequence:** A permanent ban from any kind of public interaction with the community.
 
-## Atribuição
+## Attribution
 
-Este Código de Conduta é uma adaptação do [Contributor Covenant][homepage], versão 2.1, disponível em <https://www.contributor-covenant.org/version/2/1/code_of_conduct.html>.
+This Code of Conduct is adapted from the [Contributor Covenant][homepage], version 2.1, available at <https://www.contributor-covenant.org/version/2/1/code_of_conduct.html>.
 
-As diretrizes de aplicação foram inspiradas na [escada de aplicação do código de conduta da Mozilla][mozilla].
+The enforcement guidelines were inspired by [Mozilla's code of conduct enforcement ladder][mozilla].
 
-Para respostas a perguntas comuns sobre este código de conduta, veja o FAQ em <https://www.contributor-covenant.org/faq>. Há traduções em <https://www.contributor-covenant.org/translations>.
+For answers to common questions about this code of conduct, see the FAQ at <https://www.contributor-covenant.org/faq>. Translations are available at <https://www.contributor-covenant.org/translations>.
 
 [homepage]: https://www.contributor-covenant.org
 [mozilla]: https://github.com/mozilla/diversity

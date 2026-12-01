@@ -10,7 +10,7 @@ for (const target of targets) {
   const [platform, arch] = target.split('-');
   const goos = { linux: 'linux', win32: 'windows' }[platform];
   const goarch = { x64: 'amd64', arm64: 'arm64' }[arch];
-  if (!goos || !goarch) throw new Error(`Plataforma inválida (${target}).`);
+  if (!goos || !goarch) throw new Error(`Invalid platform (${target}).`);
 
   const directory = join(root, '.build', target);
   const output = join(directory, platform === 'win32' ? 'pulso-bridge.exe' : 'pulso-bridge');

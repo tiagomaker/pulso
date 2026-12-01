@@ -14,7 +14,7 @@ use serde_json::json;
 
 fn codex_session(home: &Path, id: &str, count: i64, at: i64) {
     let records = [
-        json!({ "timestamp": iso(at - 1000), "type": "session_meta", "payload": { "id": id, "cwd": "/home/u/projeto" } }),
+        json!({ "timestamp": iso(at - 1000), "type": "session_meta", "payload": { "id": id, "cwd": "/home/u/project" } }),
         total(at, count),
     ];
     write_at(
@@ -57,7 +57,7 @@ fn distro_discovery_finds_every_home_with_logs() {
     let root = folder.0.clone();
     fs::create_dir_all(root.join("home/ana/.claude/projects")).unwrap();
     fs::create_dir_all(root.join("home/bia/.codex/sessions")).unwrap();
-    fs::create_dir_all(root.join("home/caio/Documentos")).unwrap();
+    fs::create_dir_all(root.join("home/caio/Documents")).unwrap();
     let roots = {
         let root = root.clone();
         move |_: &str| vec![root.join("missing"), root.clone()]
@@ -98,12 +98,12 @@ fn distro_discovery_finds_every_home_with_logs() {
 
     let mut linux = Sources::new(SourceOptions {
         platform: "linux".into(),
-        local: source("local", "Este computador"),
+        local: source("local", "This computer"),
         wsl: true,
         distros: Arc::new(|| panic!("not called")),
         roots: Arc::new(|_| Vec::new()),
     });
-    assert_eq!(linux.list(now()), vec![source("local", "Este computador")]);
+    assert_eq!(linux.list(now()), vec![source("local", "This computer")]);
 }
 
 struct Fake {

@@ -222,7 +222,7 @@ fn is_provider_home(folder: &Path, provider: Provider) -> bool {
 /// folder that holds them. The error is a sentence for the person.
 pub fn custom_source(folder: &Path) -> Result<Source, String> {
     if !folder.is_dir() {
-        return Err("Essa pasta não existe ou não pode ser aberta.".into());
+        return Err("That folder does not exist or cannot be opened.".into());
     }
     let folder = std::path::absolute(folder).unwrap_or_else(|_| folder.to_path_buf());
     let homes = Provider::ALL.map(|provider| {
@@ -245,7 +245,7 @@ pub fn custom_source(folder: &Path) -> Result<Source, String> {
         .iter()
         .any(|provider| has_logs(&source, *provider))
     {
-        return Err("Não achamos conversas do Claude Code, do Codex ou do Gemini nessa pasta. Escolha a pasta .claude, .codex ou .gemini, ou a pasta do usuário que tem uma delas.".into());
+        return Err("No Claude Code, Codex or Gemini sessions were found in that folder. Choose the .claude, .codex or .gemini folder, or the user folder that contains one of them.".into());
     }
     let own = Provider::ALL
         .iter()

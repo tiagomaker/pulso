@@ -91,7 +91,7 @@ pub fn local_label() -> &'static str {
     if cfg!(windows) {
         "Windows"
     } else {
-        "Este computador"
+        "This computer"
     }
 }
 

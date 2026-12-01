@@ -3,7 +3,7 @@
   "productName": "Pulso",
   "version": "0.2.0",
   "private": true,
-  "description": "Monitor desktop de tokens, cotas e sessões do Claude Code, do Codex e do Gemini CLI",
+  "description": "Desktop monitor for Claude Code, Codex and Gemini CLI tokens, quotas and sessions",
   "author": "tiagomaker",
   "license": "MIT",
   "homepage": "https://github.com/tiagomaker/pulso#readme",

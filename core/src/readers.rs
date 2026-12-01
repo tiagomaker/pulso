@@ -785,15 +785,15 @@ mod tests {
     fn cleaning_matches_javascript() {
         assert_eq!(
             clean(
-                &json!("## Título\n**negrito** [link](http://x) \x1b[31mred\x1b[0m\r"),
+                &json!("## Title\n**bold** [link](http://x) \x1b[31mred\x1b[0m\r"),
                 700
             ),
-            "Título\nnegrito link red"
+            "Title\nbold link red"
         );
         assert_eq!(clean(&json!(5), 700), "");
         assert_eq!(clean_str("abcdef", 4), "abc…");
-        assert_eq!(project_name(&json!("C:\\Users\\ana\\projeto\\")), "projeto");
-        assert_eq!(project_name(&json!("/home/u/projeto")), "projeto");
+        assert_eq!(project_name(&json!("C:\\Users\\ana\\project\\")), "project");
+        assert_eq!(project_name(&json!("/home/u/project")), "project");
         assert_eq!(
             message_text(
                 &json!([{ "type": "text", "text": "a" }, { "type": "image" }, { "type": "output_text", "text": "b" }])
@@ -814,9 +814,9 @@ mod tests {
             "sessionId": "g-1",
             "startTime": "2026-11-30T10:00:00.000Z",
             "messages": [
-                { "id": "1", "timestamp": "2026-11-30T10:00:00.000Z", "type": "user", "content": "oi" },
+                { "id": "1", "timestamp": "2026-11-30T10:00:00.000Z", "type": "user", "content": "hi" },
                 { "id": "2", "timestamp": "2026-11-30T10:00:05.000Z", "type": "gemini", "content": "", "toolCalls": [{ "name": "ls" }], "tokens": { "total": 100 } },
-                { "id": "3", "timestamp": "2026-11-30T10:00:09.000Z", "type": "gemini", "content": [{ "text": "pensando", "thought": true }, { "text": "**Pronto**" }], "tokens": { "total": 50 } }
+                { "id": "3", "timestamp": "2026-11-30T10:00:09.000Z", "type": "gemini", "content": [{ "text": "thinking", "thought": true }, { "text": "**Ready**" }], "tokens": { "total": 50 } }
             ]
         });
         let mut session = Session::new(
@@ -830,7 +830,7 @@ mod tests {
         assert!(session.active.is_none());
         assert_eq!(
             session.history.last().map(|entry| entry.message.as_str()),
-            Some("Pronto")
+            Some("Ready")
         );
         assert_eq!(session.token_days.values().sum::<f64>(), 150.0);
 

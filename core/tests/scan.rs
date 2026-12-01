@@ -11,7 +11,7 @@ use pulso_core::{Provider, Source, SourceList};
 fn home_source(folder: &Folder) -> Source {
     Source {
         id: "local".into(),
-        label: "Este computador".into(),
+        label: "This computer".into(),
         platform: "linux".into(),
         claude: folder.join(".claude"),
         codex: folder.join(".codex"),
@@ -43,7 +43,7 @@ fn scan_reports_found_installed_and_missing() {
             ("gemini", Status::Missing)
         ]
     );
-    assert_eq!(result.agents[0].places, vec!["Este computador".to_string()]);
+    assert_eq!(result.agents[0].places, vec!["This computer".to_string()]);
     assert_eq!(result.stopped, vec!["Debian".to_string()]);
     assert!(result.wsl);
 }
@@ -66,7 +66,7 @@ fn scan_lists_every_place_once() {
     );
     assert_eq!(
         result.agents[2].places,
-        vec!["Este computador".to_string(), "Ubuntu".to_string()]
+        vec!["This computer".to_string(), "Ubuntu".to_string()]
     );
 }
 
@@ -97,7 +97,7 @@ fn picked_agent_home_is_used_directly_and_named_after_its_parent() {
 #[test]
 fn picked_copy_with_another_name_needs_a_marker_file() {
     let folder = Folder::new("pulso-pick-");
-    let copy = folder.join("copia-antiga");
+    let copy = folder.join("old-copy");
     fs::create_dir_all(copy.join("sessions")).unwrap();
     assert!(
         custom_source(&copy).is_err(),
@@ -116,10 +116,10 @@ fn picked_copy_with_another_name_needs_a_marker_file() {
 #[test]
 fn picked_folder_without_logs_is_refused() {
     let folder = Folder::new("pulso-pick-");
-    fs::create_dir_all(folder.join("Documentos")).unwrap();
-    let error = custom_source(&folder.join("Documentos")).unwrap_err();
+    fs::create_dir_all(folder.join("Documents")).unwrap();
+    let error = custom_source(&folder.join("Documents")).unwrap_err();
     assert!(error.contains(".claude"));
-    assert!(custom_source(&folder.join("nao-existe")).is_err());
+    assert!(custom_source(&folder.join("does-not-exist")).is_err());
 }
 
 #[test]
@@ -212,6 +212,6 @@ fn rescan_finds_a_distro_that_just_woke_up() {
         .collect();
     assert_eq!(
         labels,
-        vec!["Este computador".to_string(), "Ubuntu".to_string()]
+        vec!["This computer".to_string(), "Ubuntu".to_string()]
     );
 }

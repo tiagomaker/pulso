@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-// Gera as capturas de docs/screenshots com dados fictícios.
-// A interface roda num Chromium headless com uma API simulada: nenhum dado real é lido.
+// Generates the docs/screenshots images with made-up data.
+// The UI runs in headless Chromium with a mock API: no real data is read.
 //
-// Uso: node scripts/screenshots.cjs
-//   PLAYWRIGHT_CORE=/caminho/para/playwright-core  (padrão: require('playwright-core'))
-//   CHROMIUM=/caminho/para/chrome                  (padrão: o Chromium do Playwright)
+// Usage: node scripts/screenshots.cjs
+//   PLAYWRIGHT_CORE=/path/to/playwright-core  (default: require('playwright-core'))
+//   CHROMIUM=/path/to/chrome                  (default: Playwright's Chromium)
 'use strict';
 
 const fs = require('node:fs');
@@ -18,7 +18,7 @@ const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
 let page = '';
 const out = name => path.join(root, 'docs/screenshots', `${name}.png`);
 
-// Roda dentro da página, antes do pulso-api.js: imita window.__TAURI__ com dados inventados.
+// Runs inside the page, before pulso-api.js: mimics window.__TAURI__ with invented data.
 function mock(options) {
   const now = Date.now();
   const minute = 60_000;
@@ -38,14 +38,14 @@ function mock(options) {
         { id: 'gemini', name: 'Gemini', tokens: 96_500, partial: false, found: true, windows: [], lastActivity: now },
       ],
       rows: [
-        row('r1', 'claude', 'waiting', 1, 'loja-online', 'Posso rodar a migração no banco de teste antes de mudar a tela de pedidos?', 'approval'),
-        row('r2', 'codex', 'done', 6, 'app-agenda', 'Corrigi o fuso horário dos lembretes e os 18 testes passaram.'),
-        row('r3', 'gemini', 'working', 9, 'site-receitas', 'Revisando as imagens sem texto alternativo.'),
-        row('r4', 'claude', 'done', 31, 'relatorios', 'O relatório agora exporta datas e valores no formato brasileiro.'),
-        row('r5', 'codex', 'waiting', 47, 'api-estoque', 'Qual endpoint deve continuar público?', 'input'),
-        row('r6', 'claude', 'error', 88, 'blog', 'O comando de build terminou com erro de tipos.'),
+        row('r1', 'claude', 'waiting', 1, 'online-store', 'Can I run the migration on the test database before changing the orders screen?', 'approval'),
+        row('r2', 'codex', 'done', 6, 'calendar-app', 'I fixed the reminder time zone and all 18 tests passed.'),
+        row('r3', 'gemini', 'working', 9, 'recipe-site', 'Reviewing images that have no alt text.'),
+        row('r4', 'claude', 'done', 31, 'reports', 'The report now exports dates and amounts in the local format.'),
+        row('r5', 'codex', 'waiting', 47, 'inventory-api', 'Which endpoint should stay public?', 'input'),
+        row('r6', 'claude', 'error', 88, 'blog', 'The build command failed with a type error.'),
       ],
-      sources: [{ id: 'local', label: 'Windows', platform: 'win32' }, { id: 'wsl:Ubuntu:/home/ana', label: 'Ubuntu', platform: 'linux' }],
+      sources: [{ id: 'local', label: 'Windows', platform: 'win32' }, { id: 'wsl:Ubuntu:/home/alex', label: 'Ubuntu', platform: 'linux' }],
     },
     preferences: {
       pinned: true, notifications: true, private: false, discreet: false, taskbar: false, autostart: true,
@@ -83,7 +83,7 @@ function mock(options) {
 
 async function shot(browser, name, { width, height, preferences = {}, prepare, ready = '.provider-card' }) {
   const context = await browser.newContext({
-    viewport: { width, height }, deviceScaleFactor: 2, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo',
+    viewport: { width, height }, deviceScaleFactor: 2, locale: 'en-US', timezoneId: 'America/New_York',
     reducedMotion: 'reduce',
   });
   const tab = await context.newPage();
@@ -98,7 +98,7 @@ async function shot(browser, name, { width, height, preferences = {}, prepare, r
   console.log(`docs/screenshots/${name}.png`);
 }
 
-// Os ícones usam máscara CSS, que o Chromium só aplica em páginas servidas por HTTP.
+// The icons use CSS masks, which Chromium only applies to pages served over HTTP.
 function serve() {
   const server = http.createServer((request, response) => {
     const file = path.join(ui, decodeURIComponent(new URL(request.url, 'http://x').pathname));
@@ -117,16 +117,16 @@ function serve() {
   page = `http://127.0.0.1:${server.address().port}/index.html`;
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined });
   try {
-    await shot(browser, 'visao-geral', { width: 420, height: 710 });
-    await shot(browser, 'atividade', { width: 420, height: 710, prepare: tab => tab.click('#activity-tab') });
-    await shot(browser, 'preferencias', { width: 420, height: 710, prepare: tab => tab.click('#settings-open') });
-    await shot(browser, 'assistente', {
-      // Primeira abertura: o assistente aparece sozinho.
+    await shot(browser, 'overview', { width: 420, height: 710 });
+    await shot(browser, 'activity', { width: 420, height: 710, prepare: tab => tab.click('#activity-tab') });
+    await shot(browser, 'preferences', { width: 420, height: 710, prepare: tab => tab.click('#settings-open') });
+    await shot(browser, 'setup-assistant', {
+      // First launch: the assistant opens on its own.
       width: 420, height: 710, preferences: { setupDone: false },
       prepare: tab => tab.waitForSelector('#setup-results:not([hidden])'),
     });
-    await shot(browser, 'modo-discreto', { width: 300, height: 308, preferences: { discreet: true } });
-    await shot(browser, 'modo-barra', { width: 62 + 136 * 3, height: 40, preferences: { taskbar: true }, ready: 'body.taskbar .bar' });
+    await shot(browser, 'discreet-mode', { width: 300, height: 308, preferences: { discreet: true } });
+    await shot(browser, 'taskbar-mode', { width: 62 + 136 * 3, height: 40, preferences: { taskbar: true }, ready: 'body.taskbar .bar' });
   } finally {
     await browser.close();
     server.close();

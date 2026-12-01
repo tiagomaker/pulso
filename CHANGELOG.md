@@ -1,31 +1,35 @@
-# Histórico de versões
+# Changelog
 
-Todas as mudanças relevantes do Pulso ficam registradas aqui.
+All notable changes to Pulso are recorded here.
 
-O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/).
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow [Semantic Versioning](https://semver.org/).
 
-## [Não lançado]
+## [Unreleased]
+
+### Changed
+
+- Pulso is now in English: interface, notifications, documentation, screenshots and project files. Dates and times follow the `en-US` format (12-hour clock, month/day).
 
 ## [0.2.0] - 2026-11-30
 
-Primeira versão pública.
+First public release.
 
-### Adicionado
+### Added
 
-- **Monitor** de tokens, cotas e sessões do Claude Code, do Codex e do Gemini CLI, lido direto dos registros que os agentes gravam no disco.
-- **Cotas** das janelas de 5 horas e de 7 dias do Claude Code e do Codex, com o horário de renovação.
-- **Atividade** das sessões: trabalhando, aguardando aprovação ou resposta, concluídas e com erro.
-- **Notificações do sistema** quando uma sessão pede atenção, termina ou encontra um erro. Elas mostram só o estado e o nome do agente.
-- **WSL no Windows:** soma as sessões das distros em execução, sem nunca ligar uma distro por conta própria.
-- **Modo discreto:** janela compacta com um carrossel dos cartões de consumo. Você escolhe quais aparecem.
-- **Modo barra de tarefas:** uma faixa fina sobre a barra de tarefas que não rouba o foco e some quando um app está em tela cheia.
-- **Assistente de configuração:** procura as IAs instaladas (CLI, extensões de editor, app de desktop e WSL) e explica o resultado em linguagem simples.
-- **Integrações opcionais:**
-  - limites do Claude Code pela linha de status, mantendo a linha de status que você já tinha;
-  - aprovações do Codex por hook.
-- **Iniciar com o sistema** no Windows e no Linux.
-- **Ocultar projetos**, que esconde nomes de pastas e trechos de mensagens.
-- Pacotes **portáteis:** `Pulso.exe` (Windows 10/11), AppImage e `.deb` (Linux x64).
+- **Monitor** for Claude Code, Codex and Gemini CLI tokens, quotas and sessions, read straight from the logs the agents write to disk.
+- **Quotas** for the 5-hour and 7-day windows of Claude Code and Codex, with the reset time.
+- Session **activity**: working, waiting for approval or a reply, completed and with errors.
+- **System notifications** when a session needs attention, finishes or hits an error. They show only the state and the agent's name.
+- **WSL on Windows:** adds up the sessions of running distros, without ever starting a distro on its own.
+- **Discreet mode:** a compact window with a carousel of the usage cards. You choose which ones appear.
+- **Taskbar mode:** a thin strip over the taskbar that does not steal focus and disappears when an app is in full screen.
+- **Setup assistant:** looks for the installed AI tools (CLI, editor extensions, desktop app and WSL) and explains the result in plain language.
+- **Optional integrations:**
+  - Claude Code limits through the status line, keeping the status line you already had;
+  - Codex approvals through a hook.
+- **Start at login** on Windows and Linux.
+- **Hide projects**, which hides folder names and message excerpts.
+- **Portable** packages: `Pulso.exe` (Windows 10/11), AppImage and `.deb` (Linux x64).
 
-[Não lançado]: https://github.com/tiagomaker/pulso/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/tiagomaker/pulso/compare/v0.2.0...HEAD
 [0.2.0]: https://github.com/tiagomaker/pulso/releases/tag/v0.2.0

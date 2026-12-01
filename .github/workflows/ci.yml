@@ -18,7 +18,7 @@ env:
 
 jobs:
   check:
-    name: Verificações
+    name: Checks
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -26,7 +26,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Dependências do sistema
+      - name: System dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
@@ -47,19 +47,19 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
 
-      - name: Compilar a ponte
+      - name: Build the bridge
         run: node scripts/build-bridge.cjs linux-x64 win32-x64
 
-      - name: Formatação (rustfmt)
+      - name: Formatting (rustfmt)
         run: cargo fmt --all --check
 
       - name: Lint (clippy)
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
 
-      - name: Testes
+      - name: Tests
         run: cargo test --workspace --locked
 
-      - name: Ponte (gofmt e go vet)
+      - name: Bridge (gofmt and go vet)
         working-directory: bridge
         run: |
           test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }

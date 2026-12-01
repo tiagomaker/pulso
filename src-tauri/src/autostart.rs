@@ -41,7 +41,7 @@ mod system {
         if done {
             Ok(())
         } else {
-            Err("o registro do Windows recusou a alteração".into())
+            Err("the Windows registry rejected the change".into())
         }
     }
 }
@@ -92,7 +92,7 @@ mod system {
         }
         let program = super::program()?;
         let text = format!(
-            "[Desktop Entry]\nType=Application\nName=Pulso\nComment=Monitor de agentes\nExec={} {}\nTerminal=false\nX-GNOME-Autostart-enabled=true\n",
+            "[Desktop Entry]\nType=Application\nName=Pulso\nComment=Agent monitor\nExec={} {}\nTerminal=false\nX-GNOME-Autostart-enabled=true\n",
             quote(&program.to_string_lossy()),
             crate::AUTOSTART_ARG,
         );

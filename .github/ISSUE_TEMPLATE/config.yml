@@ -1,11 +1,11 @@
 blank_issues_enabled: false
 contact_links:
-  - name: 🔒 Relatar uma vulnerabilidade
+  - name: 🔒 Report a vulnerability
     url: https://github.com/tiagomaker/pulso/security/advisories/new
-    about: Falhas de segurança são relatadas de forma privada, nunca em issue pública.
-  - name: 📖 Documentação
+    about: Security flaws are reported privately, never in a public issue.
+  - name: 📖 Documentation
     url: https://github.com/tiagomaker/pulso#readme
-    about: Instalação, uso, perguntas frequentes e solução de problemas.
-  - name: 🛡️ Privacidade e arquivos
+    about: Installation, usage, frequently asked questions and troubleshooting.
+  - name: 🛡️ Privacy and files
     url: https://github.com/tiagomaker/pulso/blob/main/docs/PRIVACY.md
-    about: Tudo o que o Pulso lê, grava e executa no seu computador.
+    about: Everything Pulso reads, writes and runs on your computer.
