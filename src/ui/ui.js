@@ -5,13 +5,13 @@ const api = window.pulso;
 const agents = { claude: 'Claude Code', codex: 'Codex', gemini: 'Gemini' };
 const providerIcons = { claude: 'claude', codex: 'terminal', gemini: 'sparkle' };
 const ROTATE_MS = 6000;
-const compact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 });
-const exact = new Intl.NumberFormat('en-US');
-const hour = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' });
-const date = new Intl.DateTimeFormat('en-US', { day: '2-digit', month: '2-digit' });
-const fullDate = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short' });
+const i18n = window.i18n;
+const { t, translateError } = i18n;
+// Set by applyLanguage, together with the language they format for.
+let compact, exact, hour, date, fullDate;
+let language = null;
 const state = { snapshot: null, preferences: { pinned: true, notifications: true, private: false, discreet: false, taskbar: false, autostart: false,
-    discreetCards: Object.keys(agents) },
+    language: 'en', discreetCards: Object.keys(agents) },
   integrationStatus: { supported: false, claude: false, codex: false }, problem: false };
 
 const settings = $('settings');
@@ -47,29 +47,48 @@ function icon(name) {
   return node;
 }
 
+// Formatters and static text follow the language preference; English until the app says otherwise.
+function applyLanguage(next) {
+  const chosen = i18n.setLanguage(next);
+  if (chosen === language) return;
+  language = chosen;
+  const portuguese = chosen === 'pt-BR';
+  const locale = portuguese ? 'pt-BR' : 'en-US';
+  compact = new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 });
+  exact = new Intl.NumberFormat(locale);
+  hour = new Intl.DateTimeFormat(locale, { hour: portuguese ? '2-digit' : 'numeric', minute: '2-digit' });
+  date = new Intl.DateTimeFormat(locale, { day: '2-digit', month: '2-digit' });
+  fullDate = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' });
+  document.documentElement.lang = chosen;
+  i18n.apply(document);
+  if (demo) demo = sampleData();
+  // An error on screen was written in the previous language.
+  if (settings.open) connectorNotice();
+}
+
 function labelFor(row) {
-  if (row.kind === 'waiting') return { approval: 'Waiting for approval', input: 'Waiting for a reply' }[row.reason] || 'Waiting for you';
-  return { done: 'Response complete', working: 'In progress', error: 'Session error', stopped: 'Session interrupted' }[row.kind];
+  if (row.kind === 'waiting') return t({ approval: 'Waiting for approval', input: 'Waiting for a reply' }[row.reason] || 'Waiting for you');
+  return t({ done: 'Response complete', working: 'In progress', error: 'Session error', stopped: 'Session interrupted' }[row.kind]);
 }
 
 function descriptionFor(row) {
-  if (row.kind === 'waiting') return row.reason === 'approval' ? 'Open the session in the agent to review the request.' : 'Open the session in the agent to reply.';
-  return { working: 'The agent is working on the task.', done: 'The agent finished responding.',
-    error: 'Check the details in the agent session.', stopped: 'The run was interrupted.' }[row.kind];
+  if (row.kind === 'waiting') return t(row.reason === 'approval' ? 'Open the session in the agent to review the request.' : 'Open the session in the agent to reply.');
+  return t({ working: 'The agent is working on the task.', done: 'The agent finished responding.',
+    error: 'Check the details in the agent session.', stopped: 'The run was interrupted.' }[row.kind]);
 }
 
 function relativeTime(at) {
   const elapsed = Math.max(0, Date.now() - at);
-  if (elapsed < 60_000) return 'now';
+  if (elapsed < 60_000) return t('now');
   if (elapsed < 3_600_000) return `${Math.floor(elapsed / 60_000)} min`;
   if (elapsed < 86_400_000) return `${Math.floor(elapsed / 3_600_000)} h`;
   return date.format(at);
 }
 
 function quotaLabel(key, value) {
-  if (key === 'spend') return 'Spend';
+  if (key === 'spend') return t('Spend');
   const minutes = value?.minutes ?? (key === 'short' ? 300 : 10080);
-  if (minutes >= 1440 && minutes % 1440 === 0) return `${minutes / 1440} days`;
+  if (minutes >= 1440 && minutes % 1440 === 0) return t('{count} days', { count: minutes / 1440 });
   if (minutes >= 60 && minutes % 60 === 0) return `${minutes / 60} h`;
   return `${minutes} min`;
 }
@@ -85,16 +104,16 @@ function quotaLine(key, quota) {
   progress.classList.toggle('no-value', !known);
   progress.classList.toggle('warning', known && quota.percent >= 80);
   progress.classList.toggle('critical', known && quota.percent >= 95);
-  progress.setAttribute('aria-label', `Limit used (${title})`);
+  progress.setAttribute('aria-label', t('Limit used ({title})', { title }));
   if (!known) progress.setAttribute('aria-hidden', 'true');
 
   header.append(element('span', '', title), element('span', '', known ? `${exact.format(Math.round(quota.percent))}%` : '—'));
   let reset = '\u00a0';
-  if (quota?.stale) reset = 'Waiting for data';
+  if (quota?.stale) reset = t('Waiting for data');
   else if (quota?.resetsAt) {
-    const text = date.format(quota.resetsAt) === date.format(new Date()) ? hour.format(quota.resetsAt) : date.format(quota.resetsAt);
-    reset = `Resets ${text}`;
-    line.title = `Resets on ${fullDate.format(quota.resetsAt)}`;
+    const when = date.format(quota.resetsAt) === date.format(new Date()) ? hour.format(quota.resetsAt) : date.format(quota.resetsAt);
+    reset = t('Resets {when}', { when });
+    line.title = t('Resets on {date}', { date: fullDate.format(quota.resetsAt) });
   }
   line.append(header, progress, element('span', 'reset-label', reset));
   return line;
@@ -113,9 +132,9 @@ function providerCard(provider) {
   for (const part of parts) {
     amount.append(part.type === 'compact' ? element('small', '', part.value) : document.createTextNode(part.value));
   }
-  if (provider.found) amount.title = `${exact.format(provider.tokens)} local tokens recorded today`;
+  if (provider.found) amount.title = t('{count} local tokens recorded today', { count: exact.format(provider.tokens) });
   const label = provider.partial ? 'Tokens today · partial' : provider.found ? 'Tokens today' : 'No local sessions';
-  total.append(amount, element('span', 'token-label', label));
+  total.append(amount, element('span', 'token-label', t(label)));
 
   const quota = element('div', 'quota');
   const windows = new Map(provider.windows.map(window => [window.key, window]));
@@ -125,17 +144,17 @@ function providerCard(provider) {
   card.append(heading, total, quota);
   if (!provider.windows.length) {
     if (provider.id === 'claude' && !state.integrationStatus.claude) {
-      const link = element('button', 'text-button', 'Set up limits');
+      const link = element('button', 'text-button', t('Set up limits'));
       link.id = 'claude-limits';
       link.addEventListener('click', openSettings);
       card.append(link);
     } else if (provider.id === 'gemini') {
-      const message = element('small', 'reset-label', 'No limits reported');
-      message.title = 'Gemini CLI does not record quotas in its local files.';
+      const message = element('small', 'reset-label', t('No limits reported'));
+      message.title = t('Gemini CLI does not record quotas in its local files.');
       card.append(message);
     } else {
-      const message = element('small', 'reset-label', 'Limits appear after use');
-      message.title = 'Quotas appear after a reply in a session on a plan that provides limits.';
+      const message = element('small', 'reset-label', t('Limits appear after use'));
+      message.title = t('Quotas appear after a reply in a session on a plan that provides limits.');
       card.append(message);
     }
   }
@@ -156,7 +175,7 @@ function barItem(provider) {
   badge.append(icon(providerIcons[provider.id] || 'terminal'));
   const lines = element('div', 'bar-lines');
   const windows = new Map(provider.windows.map(window => [window.key, window]));
-  const tokens = provider.found ? `${compact.format(provider.tokens)} tokens today` : 'No sessions today';
+  const tokens = provider.found ? t('{count} tokens today', { count: compact.format(provider.tokens) }) : t('No sessions today');
   const tips = [provider.name, tokens];
   if (windows.has('short') || windows.has('weekly')) {
     for (const key of ['short', 'weekly']) {
@@ -176,7 +195,7 @@ function barItem(provider) {
     }
   } else {
     lines.classList.add('tokens');
-    lines.append(element('strong', '', provider.found ? compact.format(provider.tokens) : '—'), element('span', 'bar-key', 'tokens today'));
+    lines.append(element('strong', '', provider.found ? compact.format(provider.tokens) : '—'), element('span', 'bar-key', t('tokens today')));
   }
   item.title = tips.join('\n');
   item.append(badge, lines);
@@ -185,7 +204,7 @@ function barItem(provider) {
 
 function renderBar(providers) {
   const cards = providers.filter(provider => carouselCards().includes(provider.id));
-  const signature = JSON.stringify(cards);
+  const signature = JSON.stringify([language, cards]);
   if (signature === lastBar) return;
   lastBar = signature;
   $('bar-items').replaceChildren(...cards.map(barItem));
@@ -231,12 +250,12 @@ function emptyState(hasSnapshot, filtered) {
   group.append(icon('activity'));
   if (!hasSnapshot) {
     const text = state.problem ? 'Session reading will resume shortly.' : 'Reading local sessions…';
-    group.append(element('p', '', text));
+    group.append(element('p', '', t(text)));
     return group;
   }
-  group.append(element('p', '', filtered ? 'No sessions with this status.' : 'Open Claude Code, Codex or Gemini CLI to follow a session here.'));
+  group.append(element('p', '', t(filtered ? 'No sessions with this status.' : 'Open Claude Code, Codex or Gemini CLI to follow a session here.')));
   if (!filtered && !demo) {
-    const button = element('button', 'text-button', 'View demo');
+    const button = element('button', 'text-button', t('View demo'));
     button.addEventListener('click', toggleDemo);
     group.append(button);
   }
@@ -257,7 +276,7 @@ function render() {
   const waiting = rows.filter(row => row.kind === 'waiting').length;
   const discreet = isDiscreet();
   const cards = discreet ? providers.filter(provider => carouselCards().includes(provider.id)) : providers;
-  const signature = JSON.stringify([view, filter, Boolean(demo), Boolean(display), state.problem, state.integrationStatus.claude,
+  const signature = JSON.stringify([language, view, filter, Boolean(demo), Boolean(display), state.problem, state.integrationStatus.claude,
     Math.floor(now / 60_000), discreet, cards, rows]);
   const taskbar = isTaskbar();
   document.body.classList.toggle('discreet', discreet);
@@ -276,7 +295,7 @@ function render() {
     $('recent-list').replaceChildren(...(recent.length ? recent.map(eventRow) : [emptyState(Boolean(display), false)]));
     const matches = filter === 'all' ? rows : rows.filter(row => row.kind === filter);
     $('full-list').replaceChildren(...(matches.length ? matches.map(eventRow) : [emptyState(Boolean(display), filter !== 'all')]));
-    $('activity-total').textContent = matches.length ? `${matches.length} ${matches.length === 1 ? 'entry' : 'entries'}` : '';
+    $('activity-total').textContent = !matches.length ? '' : matches.length === 1 ? t('1 entry') : t('{count} entries', { count: matches.length });
     $('waiting-count').textContent = waiting ? String(waiting) : '';
     $('waiting-count').hidden = !waiting;
     if (focus) {
@@ -293,17 +312,17 @@ function render() {
 
   $('pin').setAttribute('aria-pressed', String(state.preferences.pinned));
   $('discreet').setAttribute('aria-pressed', String(discreet));
-  $('discreet').title = discreet ? 'Exit discreet mode' : 'Discreet mode';
+  $('discreet').title = t(discreet ? 'Exit discreet mode' : 'Discreet mode');
   $('discreet').setAttribute('aria-label', $('discreet').title);
   $('taskbar').setAttribute('aria-pressed', String(taskbar));
   $('demo-banner').hidden = !demo;
-  $('demo-toggle').textContent = demo ? 'Back to monitor' : 'View demo';
+  $('demo-toggle').textContent = t(demo ? 'Back to monitor' : 'View demo');
   const dot = $('connection-dot');
   const status = $('status-text');
   dot.className = `status-dot${demo ? ' demo' : state.problem ? ' warn' : display ? '' : ' off'}`;
-  status.textContent = demo ? 'Demo active' : state.problem ? 'Reading temporarily unavailable'
-    : display ? monitoringText() : 'Reading local sessions…';
-  status.title = state.snapshot ? `Last read at ${hour.format(state.snapshot.at)}` : '';
+  status.textContent = demo ? t('Demo active') : state.problem ? t('Reading temporarily unavailable')
+    : display ? monitoringText() : t('Reading local sessions…');
+  status.title = state.snapshot ? t('Last read at {time}', { time: hour.format(state.snapshot.at) }) : '';
   renderSettings();
 }
 
@@ -314,15 +333,22 @@ function wslLabels() {
 
 function monitoringText() {
   const labels = wslLabels();
-  return labels.length ? `Monitoring ${['Windows', ...labels].join(' + ')}` : 'Monitoring local sessions';
+  return labels.length ? t('Monitoring {places}', { places: ['Windows', ...labels].join(' + ') }) : t('Monitoring local sessions');
+}
+
+// The app names its own computer in English; distro and folder names stay as they are.
+function placeLabel(label) {
+  return label === 'This computer' ? t(label) : label;
 }
 
 function targetText(provider) {
   const label = state.integrationStatus.targets?.[provider];
-  return label && wslLabels().length ? ` Installed in: ${label}.` : '';
+  return label && wslLabels().length ? ` ${t('Installed in: {target}.', { target: placeLabel(label) })}` : '';
 }
 
 function renderSettings() {
+  // Assigned only on change, so a periodic render does not disturb an open list.
+  if ($('language').value !== language) $('language').value = language;
   for (const toggle of document.querySelectorAll('[data-preference]')) {
     toggle.checked = state.preferences[toggle.dataset.preference];
   }
@@ -334,12 +360,12 @@ function renderSettings() {
   }
   for (const button of document.querySelectorAll('[data-provider]')) {
     button.disabled = integrationBusy || !state.integrationStatus.supported;
-    button.textContent = state.integrationStatus[button.dataset.provider] ? 'Disable' : 'Enable';
+    button.textContent = t(state.integrationStatus[button.dataset.provider] ? 'Disable' : 'Enable');
   }
-  $('claude-integration-text').textContent = (state.integrationStatus.claude
+  $('claude-integration-text').textContent = t(state.integrationStatus.claude
     ? 'Status line connected. Quotas appear after a reply in the terminal on supported plans.'
     : 'Uses the Claude Code status line and keeps your current one.') + targetText('claude');
-  $('codex-integration-text').textContent = (state.integrationStatus.codex
+  $('codex-integration-text').textContent = t(state.integrationStatus.codex
     ? 'Review and trust the Pulso hook with /hooks in the terminal, or under Settings → Hooks in Codex.'
     : 'Get an alert when Codex asks for permission.') + targetText('codex');
 }
@@ -369,7 +395,7 @@ function renderCarousel() {
     const dot = element('button', 'carousel-dot');
     dot.type = 'button';
     const name = card.querySelector('h3')?.textContent || '';
-    dot.setAttribute('aria-label', `Show ${name}`);
+    dot.setAttribute('aria-label', t('Show {name}', { name }));
     dot.title = name;
     dot.setAttribute('aria-pressed', String(index === slide));
     dot.addEventListener('click', () => { showSlide(index); restartCarousel(); });
@@ -472,9 +498,13 @@ function setView(next, focus = false) {
   render();
 }
 
-function openSettings() {
+function connectorNotice() {
   $('settings-error').hidden = state.integrationStatus.supported;
-  if (!state.integrationStatus.supported) $('settings-error').textContent = 'Connector not available in this package.';
+  if (!state.integrationStatus.supported) $('settings-error').textContent = t('Connector not available in this package.');
+}
+
+function openSettings() {
+  connectorNotice();
   if (!settings.open) settings.showModal();
 }
 
@@ -491,14 +521,14 @@ function sampleData() {
       { id: 'gemini', name: 'Gemini', found: true, tokens: 61300, windows: [] },
     ],
     rows: [
-      { id: 'sample-wait', provider: 'claude', kind: 'waiting', reason: 'approval', project: 'admin-panel', at: now - 2 * 60_000,
-        message: 'Can I apply the migration to the local database to test the new screen?' },
-      { id: 'sample-done', provider: 'codex', kind: 'done', project: 'orders-api', at: now - 8 * 60_000,
-        message: 'I fixed the order sorting and all 12 tests passed.' },
-      { id: 'sample-work', provider: 'claude', kind: 'working', project: 'catalog', at: now - 14 * 60_000,
-        message: 'Checking the filters that depend on stock availability.' },
-      { id: 'sample-done-2', provider: 'claude', kind: 'done', project: 'reports', at: now - 38 * 60_000,
-        message: 'The report now exports dates and totals in the expected format.' },
+      { id: 'sample-wait', provider: 'claude', kind: 'waiting', reason: 'approval', project: t('admin-panel'), at: now - 2 * 60_000,
+        message: t('Can I apply the migration to the local database to test the new screen?') },
+      { id: 'sample-done', provider: 'codex', kind: 'done', project: t('orders-api'), at: now - 8 * 60_000,
+        message: t('I fixed the order sorting and all 12 tests passed.') },
+      { id: 'sample-work', provider: 'claude', kind: 'working', project: t('catalog'), at: now - 14 * 60_000,
+        message: t('Checking the filters that depend on stock availability.') },
+      { id: 'sample-done-2', provider: 'claude', kind: 'done', project: t('reports'), at: now - 38 * 60_000,
+        message: t('The report now exports dates and totals in the expected format.') },
     ],
   };
 }
@@ -512,6 +542,7 @@ function toggleDemo() {
 function receive(next) {
   if (!next) return;
   Object.assign(state, next);
+  applyLanguage(state.preferences.language);
   render();
   if (setup.open) renderSetup();
   // First launch: the assistant opens once, in the full window only.
@@ -525,7 +556,7 @@ function preferenceError(error) {
   if (isDiscreet() || isTaskbar()) return render();
   openSettings();
   const detail = typeof error === 'string' ? error : error?.message;
-  $('settings-error').textContent = detail || 'Pulso could not save the preference.';
+  $('settings-error').textContent = translateError(detail || 'Pulso could not save the preference.');
   $('settings-error').hidden = false;
   renderSettings();
 }
@@ -584,6 +615,8 @@ for (const toggle of document.querySelectorAll('[data-preference]')) {
   toggle.addEventListener('change', () => api.preference(toggle.dataset.preference, toggle.checked).catch(preferenceError));
 }
 
+$('language').addEventListener('change', event => api.preference('language', event.target.value).catch(preferenceError));
+
 for (const toggle of document.querySelectorAll('[data-card]')) {
   toggle.addEventListener('change', () => {
     const chosen = Array.from(document.querySelectorAll('[data-card]')).filter(item => item.checked).map(item => item.dataset.card);
@@ -603,7 +636,7 @@ for (const button of document.querySelectorAll('[data-provider]')) {
     try {
       const next = await api.integrate(provider, !state.integrationStatus[provider]);
       if (next?.error) {
-        $('settings-error').textContent = next.error;
+        $('settings-error').textContent = translateError(next.error);
         $('settings-error').hidden = false;
       } else receive(next);
     } finally {
@@ -616,21 +649,21 @@ for (const button of document.querySelectorAll('[data-provider]')) {
 /* Setup assistant: finds the agents, wakes WSL on request, adds folders and turns on the Claude quota. */
 
 const statusText = {
-  found: agent => `${agent.name} found`,
-  installed: agent => `${agent.name} installed, not used yet`,
-  missing: agent => `${agent.name} not found`,
+  found: '{name} found',
+  installed: '{name} installed, not used yet',
+  missing: '{name} not found',
 };
 const statusIcons = { found: 'check', installed: 'clock', missing: 'close' };
 
 function agentDetail(agent, none) {
   if (none) return '';
-  if (agent.status === 'found') return `Sessions in: ${agent.places.join(', ')}.`;
-  if (agent.status === 'installed') return 'Installed: open it once and come back. It shows up on its own after the first conversation.';
-  return 'If you use it, try “Search another folder…”.';
+  if (agent.status === 'found') return t('Sessions in: {places}.', { places: agent.places.map(placeLabel).join(', ') });
+  if (agent.status === 'installed') return t('Installed: open it once and come back. It shows up on its own after the first conversation.');
+  return t('If you use it, try “Search another folder…”.');
 }
 
 function setupError(message) {
-  $('setup-error').textContent = message || '';
+  $('setup-error').textContent = message ? translateError(message) : '';
   $('setup-error').hidden = !message;
   if (message) $('setup-error').scrollIntoView({ block: 'nearest' });
 }
@@ -680,7 +713,7 @@ function renderSetup() {
     const mark = element('span', 'setup-mark');
     mark.append(icon(statusIcons[agent.status]));
     const text = element('div');
-    text.append(element('strong', '', statusText[agent.status](agent)), ...(none ? [] : [element('small', '', agentDetail(agent))]));
+    text.append(element('strong', '', t(statusText[agent.status], { name: agent.name })), ...(none ? [] : [element('small', '', agentDetail(agent))]));
     row.append(mark, text);
     return row;
   }));
@@ -689,9 +722,9 @@ function renderSetup() {
   $('setup-stopped').replaceChildren(...scan.stopped.map(distro => {
     const box = element('div', 'setup-stopped');
     const text = element('div');
-    text.append(element('strong', '', `${distro} is not running`),
-      element('p', '', 'Your AI tools may be in there. Pulso tracks WSL while it is running.'));
-    const button = element('button', 'button', setupBusy ? 'Starting…' : 'Start and search');
+    text.append(element('strong', '', t('{distro} is not running', { distro })),
+      element('p', '', t('Your AI tools may be in there. Pulso tracks WSL while it is running.')));
+    const button = element('button', 'button', t(setupBusy ? 'Starting…' : 'Start and search'));
     button.disabled = setupBusy;
     button.addEventListener('click', () => setupCall(() => api.wakeDistro(distro)));
     box.append(text, button);
@@ -701,10 +734,10 @@ function renderSetup() {
   $('setup-folders').replaceChildren(...folders.map(folder => {
     const row = element('li', 'setup-folder');
     const text = element('div');
-    text.append(element('strong', '', folder.label), element('small', '', folder.ok ? folder.path : `${folder.path} (no sessions right now)`));
+    text.append(element('strong', '', folder.label), element('small', '', folder.ok ? folder.path : t('{path} (no sessions right now)', { path: folder.path })));
     const remove = element('button', 'icon-button');
-    remove.setAttribute('aria-label', `Stop tracking ${folder.label}`);
-    remove.title = 'Remove';
+    remove.setAttribute('aria-label', t('Stop tracking {name}', { name: folder.label }));
+    remove.title = t('Remove');
     remove.disabled = setupBusy;
     remove.append(icon('close'));
     remove.addEventListener('click', () => setupCall(() => api.removeFolder(folder.path)));
@@ -716,11 +749,11 @@ function renderSetup() {
   const quota = $('setup-quota');
   quota.hidden = !state.integrationStatus.supported || claude?.status === 'missing';
   const on = Boolean(state.integrationStatus.claude);
-  $('setup-quota-button').textContent = on ? 'On' : 'Show how much Claude quota you have left';
+  $('setup-quota-button').textContent = t(on ? 'On' : 'Show how much Claude quota you have left');
   $('setup-quota-button').disabled = on || setupBusy || integrationBusy;
-  $('setup-quota-text').textContent = on
+  $('setup-quota-text').textContent = t(on
     ? 'Ready. The quota appears after the next Claude Code reply, on plans that have one.'
-    : 'Pulso reads your quota through the Claude Code status line. Your current status line keeps showing.';
+    : 'Pulso reads your quota through the Claude Code status line. Your current status line keeps showing.');
 }
 
 function openSetup() {
@@ -759,6 +792,7 @@ $('setup-quota-button').addEventListener('click', async () => {
   }
 });
 
+applyLanguage(state.preferences.language);
 api.subscribe(receive);
 api.state().then(receive);
 render();

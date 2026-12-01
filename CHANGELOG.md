@@ -8,9 +8,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [0.3.0] - 2026-12-01
 
+### Added
+
+- **Language** setting in **Preferences**: **English** or **Português (Brasil)**. It applies right away to the window, the tray, notifications, the folder picker and the date and number formats. Session messages and project names are never translated.
+
 ### Changed
 
-- Pulso is now in English: interface, notifications, documentation, screenshots and project files. Dates and times follow the `en-US` format (12-hour clock, month/day).
+- Pulso is now in English: interface, notifications, documentation, screenshots and project files. English is the default language, so if you used 0.2.0 in Portuguese, choose **Português (Brasil)** in **Preferences → Language**. In English, dates and times follow the `en-US` format (12-hour clock, month/day).
 
 ## [0.2.0] - 2026-11-30
 

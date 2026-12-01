@@ -3,6 +3,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod autostart;
+mod language;
 
 use std::collections::{HashMap, HashSet};
 use std::panic::AssertUnwindSafe;
@@ -89,6 +90,8 @@ struct Pulso {
     settings: PathBuf,
     /// Tray entries that mirror a preference, by key.
     check_items: Mutex<HashMap<&'static str, CheckMenuItem<Wry>>>,
+    /// The "open" and "quit" tray entries, relabeled when the language changes.
+    tray_actions: Mutex<Option<[MenuItem<Wry>; 2]>>,
     has_tray: Mutex<bool>,
     /// Bumped by every show, so a pending hide after minimizing can tell it is stale.
     shown: AtomicU64,
@@ -202,14 +205,15 @@ fn pending_notices(
     if first || !preference(shared, "notifications") {
         return Vec::new();
     }
+    let words = language::words(&shared.preferences);
     pending
         .into_iter()
         .take(3)
         .map(|entry| {
             let title = match entry.kind {
-                "waiting" => "Session waiting",
-                "done" => "Response complete",
-                _ => "The session hit an error",
+                "waiting" => words.waiting,
+                "done" => words.done,
+                _ => words.error,
             };
             let provider = data
                 .providers
@@ -232,12 +236,32 @@ fn update_tray(app: &AppHandle, waiting: usize) {
     if let Ok(icon) = Image::from_bytes(if waiting > 0 { TRAY_WAIT } else { TRAY }) {
         let _ = tray.set_icon(Some(icon));
     }
-    let tooltip = match waiting {
-        0 => "Pulso".to_string(),
-        1 => "Pulso · 1 session waiting".to_string(),
-        count => format!("Pulso · {count} sessions waiting"),
+    let words = language::words(&lock(&app.state::<Pulso>().shared).preferences);
+    let _ = tray.set_tooltip(Some(language::tray_tooltip(words, waiting)));
+}
+
+/// Puts the tray menu and tooltip in the chosen language.
+fn relabel_tray(app: &AppHandle) {
+    let pulso = app.state::<Pulso>();
+    let (words, waiting) = {
+        let shared = lock(&pulso.shared);
+        (
+            language::words(&shared.preferences),
+            shared.tray_waiting.unwrap_or(0),
+        )
     };
-    let _ = tray.set_tooltip(Some(tooltip));
+    if let Some([open, quit]) = lock(&pulso.tray_actions).as_ref() {
+        let _ = open.set_text(words.open);
+        let _ = quit.set_text(words.quit);
+    }
+    for (key, item) in lock(&pulso.check_items).iter() {
+        let _ = item.set_text(if *key == "pinned" {
+            words.pinned
+        } else {
+            words.taskbar
+        });
+    }
+    update_tray(app, waiting);
 }
 
 /// Reads the logs and the integrations, then tells the window. A timer tick skips while a reading runs;
@@ -313,6 +337,9 @@ fn valid_preference(key: &str, value: &Value) -> Option<Value> {
             Value::Array(cards)
         });
     }
+    if key == language::KEY {
+        return language::valid(value);
+    }
     let known =
         key == "autostart" || key == SETUP || PREFERENCES.iter().any(|(name, _)| *name == key);
     known.then(|| value.as_bool().map(Value::Bool)).flatten()
@@ -369,6 +396,7 @@ fn change_preference(app: &AppHandle, key: &str, value: Value) -> Result<(), Str
             }
         }
         CARDS if bar => place_bar(app),
+        language::KEY => relabel_tray(app),
         _ => {}
     }
     publish(app);
@@ -524,11 +552,9 @@ async fn wake_distro(app: AppHandle, distro: String) -> Result<Value, String> {
 #[tauri::command]
 async fn pick_folder(app: AppHandle) -> Result<Value, String> {
     blocking(move || {
-        let picked = app
-            .dialog()
-            .file()
-            .set_title("Choose the folder with your AI sessions")
-            .blocking_pick_folder();
+        // Read in its own statement: the lock must not stay held while the dialog is open.
+        let title = language::words(&lock(&app.state::<Pulso>().shared).preferences).pick_folder;
+        let picked = app.dialog().file().set_title(title).blocking_pick_folder();
         let Some(path) = picked.and_then(|picked| picked.into_path().ok()) else {
             return json!({ "cancelled": true });
         };
@@ -692,6 +718,11 @@ fn load_preferences(settings: &Path) -> Map<String, Value> {
         .and_then(|value| valid_preference(CARDS, value))
         .unwrap_or_else(all_cards);
     preferences.insert(CARDS.into(), cards);
+    let chosen = stored
+        .get(language::KEY)
+        .and_then(language::valid)
+        .unwrap_or_else(language::default);
+    preferences.insert(language::KEY.into(), chosen);
     if let Some(x) = stored
         .get(BAR_X)
         .and_then(Value::as_f64)
@@ -1068,11 +1099,12 @@ fn create_window(
 }
 
 fn create_tray(app: &AppHandle, pinned: bool, bar: bool) -> tauri::Result<()> {
-    let open = MenuItem::with_id(app, "open", "Open Pulso", true, None::<&str>)?;
-    let pin = CheckMenuItem::with_id(app, "pinned", "Always on top", true, pinned, None::<&str>)?;
-    let strip = CheckMenuItem::with_id(app, "taskbar", "Taskbar mode", true, bar, None::<&str>)?;
+    let words = language::words(&lock(&app.state::<Pulso>().shared).preferences);
+    let open = MenuItem::with_id(app, "open", words.open, true, None::<&str>)?;
+    let pin = CheckMenuItem::with_id(app, "pinned", words.pinned, true, pinned, None::<&str>)?;
+    let strip = CheckMenuItem::with_id(app, "taskbar", words.taskbar, true, bar, None::<&str>)?;
     let separator = PredefinedMenuItem::separator(app)?;
-    let leave = MenuItem::with_id(app, "quit", "Quit Pulso", true, None::<&str>)?;
+    let leave = MenuItem::with_id(app, "quit", words.quit, true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&open, &pin, &strip, &separator, &leave])?;
     TrayIconBuilder::with_id("main")
         .icon(Image::from_bytes(TRAY)?)
@@ -1109,6 +1141,7 @@ fn create_tray(app: &AppHandle, pinned: bool, bar: bool) -> tauri::Result<()> {
         })
         .build(app)?;
     *lock(&app.state::<Pulso>().check_items) = HashMap::from([("pinned", pin), ("taskbar", strip)]);
+    *lock(&app.state::<Pulso>().tray_actions) = Some([open, leave]);
     Ok(())
 }
 
@@ -1163,6 +1196,7 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
         config: Mutex::new(()),
         settings,
         check_items: Mutex::new(HashMap::new()),
+        tray_actions: Mutex::new(None),
         has_tray: Mutex::new(false),
         shown: AtomicU64::new(0),
         bar_suppressed: AtomicBool::new(false),

@@ -155,6 +155,7 @@ Pulso becomes a strip the height of the taskbar, on top of it:
 | System notifications | On | Alerts for waiting sessions, completed replies and errors. |
 | Hide projects | Off | Hides project names and session text. |
 | Start at login | Off | Opens Pulso in the tray when you sign in to the computer. |
+| Language | English | **English** or **Português (Brasil)**, for the window, the tray, notifications and the date and number formats. Session messages and project names are never translated. |
 | Discreet mode carousel | All | Which agents appear in discreet mode and in the strip. |
 | Your AI tools | — | Opens the assistant again with **Search again**. |
 | Integrations | Off | Turns Claude Code limits and Codex approvals on and off. |
