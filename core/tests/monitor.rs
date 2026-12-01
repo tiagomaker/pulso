@@ -223,3 +223,73 @@ fn codex_permission_request_until_new_tool_activity() {
     let kinds: Vec<_> = snapshot.rows.iter().map(|r| r.kind).collect();
     assert_eq!(kinds, vec!["working"]);
 }
+
+#[test]
+fn claude_model_comes_from_the_newest_main_session() {
+    let mut f = fixture();
+    let now = now();
+    let answer = |at: i64, session: &str, model: &str| {
+        claude(
+            at,
+            "assistant",
+            json!({ "sessionId": session, "uuid": format!("{session}-{at}"), "message": { "model": model, "content": [] } }),
+        )
+    };
+    write_at(
+        &f.claude_log,
+        lines(&[
+            answer(now - 20_000, "claude-id", "claude-example-1"),
+            answer(now - 10_000, "claude-id", "<synthetic>"),
+        ]),
+        now,
+    );
+    write_at(
+        &f.claude_home.join("projects/older/older-id.jsonl"),
+        lines(&[answer(now - 60_000, "older-id", "claude-example-0")]),
+        now,
+    );
+    let mut branch = answer(now - 1_000, "branch", "claude-example-subagent");
+    branch["isSidechain"] = json!(true);
+    write_at(
+        &f.claude_home.join("projects/copy/branch.jsonl"),
+        lines(&[branch]),
+        now,
+    );
+    let snapshot = f.monitor.collect(now, false);
+    assert_eq!(
+        snapshot.provider(Provider::Claude).model,
+        "claude-example-1"
+    );
+    assert_eq!(snapshot.provider(Provider::Codex).model, "");
+}
+
+#[test]
+fn codex_model_follows_the_latest_turn_context() {
+    let mut f = fixture();
+    let now = now();
+    let context = |at: i64, model: &str| {
+        codex(
+            at,
+            "turn_context",
+            json!({ "cwd": "/home/example/project", "model": model }),
+        )
+    };
+    write_at(
+        &f.codex_log,
+        lines(&[
+            codex(now - 30_000, "session_meta", json!({ "id": "codex-id" })),
+            context(now - 20_000, "gpt-example-1"),
+        ]),
+        now,
+    );
+    let snapshot = f.monitor.collect(now, false);
+    assert_eq!(snapshot.provider(Provider::Codex).model, "gpt-example-1");
+
+    append_at(
+        &f.codex_log,
+        lines(&[context(now + 1_000, "gpt-example-2")]),
+        now + 2_500,
+    );
+    let snapshot = f.monitor.collect(now + 2_500, false);
+    assert_eq!(snapshot.provider(Provider::Codex).model, "gpt-example-2");
+}

@@ -99,7 +99,7 @@ These rules define what Pulso is. A pull request that breaks one of them is not 
 | Part | Convention |
 | --- | --- |
 | Rust | `cargo fmt` and `cargo clippy -D warnings` with no warnings. Identifiers and comments in English. No `unwrap()` on a production path that reads a user's file. Malformed logs must be ignored, never crash the app. |
-| Interface (`src/ui/`) | Plain HTML, CSS and JavaScript, with no framework, bundler or dependencies. User-visible text in American English. Icons as local files (the CSP forbids `data:` in `img-src`). |
+| Interface (`src/ui/`) | Plain HTML, CSS and JavaScript, with no framework, bundler or dependencies. User-visible text in American English, with its Portuguese translation in `src/ui/i18n.js` (or `src-tauri/src/language.rs` for the tray, notifications and folder picker). Icons as local files (the CSP forbids `data:` in `img-src`). |
 | Go (`bridge/`) | Clean `gofmt` and `go vet`. Standard library only. The bridge must finish quickly and may **never** stop the agent from moving on, not even when it fails. |
 | Scripts | Node with no required dependencies. Bash with `set -euo pipefail`. |
 

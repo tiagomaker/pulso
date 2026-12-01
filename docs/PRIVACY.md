@@ -25,10 +25,10 @@ The folders below are looked for in three places: in your home folder, in the WS
 
 | Path | What for | How often |
 | --- | --- | --- |
-| `~/.claude/projects/**/*.jsonl` | Tokens, state and an excerpt of Claude Code sessions | The file list every 8 s; only new content every 2.5 s |
+| `~/.claude/projects/**/*.jsonl` | Tokens, model name, state and an excerpt of Claude Code sessions | The file list every 8 s; only new content every 2.5 s |
 | `~/.claude/sessions/*.json` | To know which Claude sessions are open (`sessionId`, `pid`, `status`) | Every 2.5 s |
-| `~/.codex/sessions/**/*.jsonl` | Tokens, limits and state of Codex sessions | Same as Claude |
-| `~/.gemini/tmp/*/chats/session-*.json` | Tokens and state of Gemini CLI sessions | Same as Claude |
+| `~/.codex/sessions/**/*.jsonl` | Tokens, model name, limits and state of Codex sessions | Same as Claude |
+| `~/.gemini/tmp/*/chats/session-*.json` | Tokens, model name and state of Gemini CLI sessions | Same as Claude |
 | `~/.claude/pulso/limits.json` | Claude limits (only with the integration on) | Every 2.5 s |
 | `~/.codex/pulso/approvals/*.json` | Codex approval requests (only with the integration on) | Every 2.5 s |
 | `/proc/<pid>/stat` (local or `\\wsl.localhost\<distro>\proc\...`) | To confirm that a session's process still exists | Every 2.5 s, only for open sessions |
@@ -127,7 +127,7 @@ All of them run without opening a window and with a time limit. None of them acc
 
 ## What appears on screen and in notifications
 
-- **Window:** the project name (the folder) and an excerpt of the last message of each session. With **Hide projects** on, these texts are erased before they reach the window.
+- **Window:** the project name (the folder) and an excerpt of the last message of each session, and in the taskbar panel the name of the model each agent last used. With **Hide projects** on, these texts are erased before they reach the window.
 - **System notifications:** only the state ("Session waiting", "Response complete" or "The session hit an error") and the agent's name. **Never** the conversation content or the project name.
 - **Tray tooltip:** only the number of sessions waiting.
 

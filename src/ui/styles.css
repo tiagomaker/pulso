@@ -26,11 +26,11 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body { margin: 0; }
-button, input { font: inherit; }
+button, input, select { font: inherit; }
 button { cursor: pointer; color: inherit; }
 button:disabled { cursor: default; opacity: .55; }
-button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-button, input { -webkit-app-region: no-drag; }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button, input, select { -webkit-app-region: no-drag; }
 h1, h2, h3, p { margin: 0; }
 
 .window {
@@ -339,6 +339,7 @@ dialog::backdrop { background: #0c0c16bd; }
 .integration p { color: var(--muted); margin-top: 4px; font-size: 10px; line-height: 15px; }
 .button { flex: none; border: 1px solid #493d67; background: #32294a; color: #e1d5ff; border-radius: 7px; font-size: 10px; padding: 6px 8px; }
 .button:hover { background: #463865; }
+.select { flex: none; border: 1px solid #493d67; background: #32294a; color: #e1d5ff; border-radius: 7px; font-size: 11px; padding: 4px 6px; cursor: pointer; }
 .settings-error { color: var(--warm); margin-top: 9px; font-size: 11px; line-height: 16px; }
 .dialog-footer { display: flex; gap: 8px; justify-content: space-between; align-items: center; padding: 10px 17px; border-top: 1px solid var(--line); }
 .quit-button { color: var(--muted); }
@@ -440,6 +441,37 @@ body.taskbar.dragging .bar { cursor: grabbing; }
 .bar-lines.tokens strong { font-size: 14px; line-height: 16px; font-weight: 700; letter-spacing: -.3px; }
 .bar-exit { width: 26px; height: 26px; flex: none; cursor: pointer; }
 .bar-exit .icon { width: 13px; height: 13px; }
+.bar-item.active { background: #ffffff0d; }
+
+/* Details of one agent, opened by clicking it: the window grows away from the taskbar to hold them. */
+.bar-panel { display: none; --provider: #eeb095; --provider-bg: #3b2b31; }
+.bar-panel.codex { --provider: #a1e1c9; --provider-bg: #203b36; }
+.bar-panel.gemini { --provider: #8ab4f8; --provider-bg: #1f2b45; }
+body.taskbar.popup-open .bar { position: fixed; left: 0; right: 0; bottom: 0; height: var(--bar-height); }
+body.taskbar .bar-panel {
+  display: grid;
+  gap: 7px;
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: var(--bar-height);
+  padding: 8px 10px 10px;
+  background: var(--card);
+  border: 1px solid #2f2c44;
+  border-radius: 7px;
+  user-select: none;
+}
+body.taskbar.popup-below .bar { top: 0; bottom: auto; }
+body.taskbar.popup-below .bar-panel { top: var(--bar-height); bottom: auto; }
+.panel-head { display: flex; align-items: center; gap: 7px; }
+.panel-head h3 { flex: 1; min-width: 0; margin: 0; font-size: 12px; font-weight: 675; line-height: 16px; }
+.panel-head .icon-button { width: 22px; height: 22px; flex: none; }
+.panel-head .icon-button .icon { width: 11px; height: 11px; }
+.panel-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; color: #bfc0d1; font-size: 11px; line-height: 14px; }
+.panel-row strong { min-width: 0; overflow-wrap: anywhere; text-align: right; color: #e2dbfc; font-weight: 660; }
+.bar-panel .meter { margin: 3px 0; }
+.bar-panel .reset-label { margin-top: 0; white-space: normal; }
+.bar-panel .text-button { justify-content: flex-start; }
 
 @media (max-width: 360px) {
   .tab-wrap, main { padding-left: 12px; padding-right: 12px; }

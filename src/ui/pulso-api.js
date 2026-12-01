@@ -15,6 +15,7 @@
     removeFolder: path => invoke('remove_folder', { path }),
     minimize: () => invoke('minimize'),
     moveBar: (dx, save) => invoke('move_bar', { dx, save }),
+    barPopup: height => invoke('bar_popup', { height }),
     quit: () => invoke('quit'),
     subscribe: listener => { listen('pulso:state', event => listener(event.payload)); },
   });

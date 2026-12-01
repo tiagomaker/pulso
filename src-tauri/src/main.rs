@@ -3,11 +3,12 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod autostart;
+mod language;
 
 use std::collections::{HashMap, HashSet};
 use std::panic::AssertUnwindSafe;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
@@ -89,11 +90,15 @@ struct Pulso {
     settings: PathBuf,
     /// Tray entries that mirror a preference, by key.
     check_items: Mutex<HashMap<&'static str, CheckMenuItem<Wry>>>,
+    /// The "open" and "quit" tray entries, relabeled when the language changes.
+    tray_actions: Mutex<Option<[MenuItem<Wry>; 2]>>,
     has_tray: Mutex<bool>,
     /// Bumped by every show, so a pending hide after minimizing can tell it is stale.
     shown: AtomicU64,
     /// Set while the taskbar strip is hidden because a fullscreen app runs.
     bar_suppressed: AtomicBool,
+    /// Height of the details panel open next to the taskbar strip, in logical pixels; 0 when closed.
+    popup: AtomicU32,
 }
 
 /// A poisoned lock only means a reading panicked; the data it guards is still usable.
@@ -109,16 +114,23 @@ fn preference(shared: &Shared, key: &str) -> bool {
         .unwrap_or(false)
 }
 
+/// Empties `keys` in every entry of a list, so text taken from the logs never reaches the window.
+fn blank(snapshot: &mut Value, list: &str, keys: &[&str]) {
+    let Some(entries) = snapshot.get_mut(list).and_then(Value::as_array_mut) else {
+        return;
+    };
+    for entry in entries.iter_mut().filter_map(Value::as_object_mut) {
+        for key in keys {
+            entry.insert((*key).into(), Value::String(String::new()));
+        }
+    }
+}
+
 fn state_value(shared: &Shared) -> Value {
     let mut snapshot = serde_json::to_value(&shared.snapshot).unwrap_or(Value::Null);
     if preference(shared, "private") {
-        if let Some(rows) = snapshot.get_mut("rows").and_then(Value::as_array_mut) {
-            for row in rows.iter_mut().filter_map(Value::as_object_mut) {
-                for key in ["message", "name", "project"] {
-                    row.insert(key.into(), Value::String(String::new()));
-                }
-            }
-        }
+        blank(&mut snapshot, "rows", &["message", "name", "project"]);
+        blank(&mut snapshot, "providers", &["model"]);
     }
     json!({
         "snapshot": snapshot,
@@ -202,14 +214,15 @@ fn pending_notices(
     if first || !preference(shared, "notifications") {
         return Vec::new();
     }
+    let words = language::words(&shared.preferences);
     pending
         .into_iter()
         .take(3)
         .map(|entry| {
             let title = match entry.kind {
-                "waiting" => "Session waiting",
-                "done" => "Response complete",
-                _ => "The session hit an error",
+                "waiting" => words.waiting,
+                "done" => words.done,
+                _ => words.error,
             };
             let provider = data
                 .providers
@@ -232,12 +245,32 @@ fn update_tray(app: &AppHandle, waiting: usize) {
     if let Ok(icon) = Image::from_bytes(if waiting > 0 { TRAY_WAIT } else { TRAY }) {
         let _ = tray.set_icon(Some(icon));
     }
-    let tooltip = match waiting {
-        0 => "Pulso".to_string(),
-        1 => "Pulso · 1 session waiting".to_string(),
-        count => format!("Pulso · {count} sessions waiting"),
+    let words = language::words(&lock(&app.state::<Pulso>().shared).preferences);
+    let _ = tray.set_tooltip(Some(language::tray_tooltip(words, waiting)));
+}
+
+/// Puts the tray menu and tooltip in the chosen language.
+fn relabel_tray(app: &AppHandle) {
+    let pulso = app.state::<Pulso>();
+    let (words, waiting) = {
+        let shared = lock(&pulso.shared);
+        (
+            language::words(&shared.preferences),
+            shared.tray_waiting.unwrap_or(0),
+        )
     };
-    let _ = tray.set_tooltip(Some(tooltip));
+    if let Some([open, quit]) = lock(&pulso.tray_actions).as_ref() {
+        let _ = open.set_text(words.open);
+        let _ = quit.set_text(words.quit);
+    }
+    for (key, item) in lock(&pulso.check_items).iter() {
+        let _ = item.set_text(if *key == "pinned" {
+            words.pinned
+        } else {
+            words.taskbar
+        });
+    }
+    update_tray(app, waiting);
 }
 
 /// Reads the logs and the integrations, then tells the window. A timer tick skips while a reading runs;
@@ -313,6 +346,9 @@ fn valid_preference(key: &str, value: &Value) -> Option<Value> {
             Value::Array(cards)
         });
     }
+    if key == language::KEY {
+        return language::valid(value);
+    }
     let known =
         key == "autostart" || key == SETUP || PREFERENCES.iter().any(|(name, _)| *name == key);
     known.then(|| value.as_bool().map(Value::Bool)).flatten()
@@ -369,6 +405,7 @@ fn change_preference(app: &AppHandle, key: &str, value: Value) -> Result<(), Str
             }
         }
         CARDS if bar => place_bar(app),
+        language::KEY => relabel_tray(app),
         _ => {}
     }
     publish(app);
@@ -524,11 +561,9 @@ async fn wake_distro(app: AppHandle, distro: String) -> Result<Value, String> {
 #[tauri::command]
 async fn pick_folder(app: AppHandle) -> Result<Value, String> {
     blocking(move || {
-        let picked = app
-            .dialog()
-            .file()
-            .set_title("Choose the folder with your AI sessions")
-            .blocking_pick_folder();
+        // Read in its own statement: the lock must not stay held while the dialog is open.
+        let title = language::words(&lock(&app.state::<Pulso>().shared).preferences).pick_folder;
+        let picked = app.dialog().file().set_title(title).blocking_pick_folder();
         let Some(path) = picked.and_then(|picked| picked.into_path().ok()) else {
             return json!({ "cancelled": true });
         };
@@ -594,11 +629,11 @@ fn move_bar(app: AppHandle, dx: f64, save: bool) -> Result<(), String> {
         return Ok(());
     };
     // Window calls stay outside the lock: off the main thread they wait for it.
-    let Some(base) = current.or_else(|| bar_geometry(&window, cards, None).map(|(_, _, x)| x))
-    else {
+    let kept = |offset| bar_geometry(&window, cards, offset, 0.0).map(|strip| strip.offset);
+    let Some(base) = current.or_else(|| kept(None)) else {
         return Ok(());
     };
-    let Some((_, _, offset)) = bar_geometry(&window, cards, Some(base + dx)) else {
+    let Some(offset) = kept(Some(base + dx)) else {
         return Ok(());
     };
     lock(&pulso.shared)
@@ -612,6 +647,31 @@ fn move_bar(app: AppHandle, dx: f64, save: bool) -> Result<(), String> {
         save_preferences(&pulso, &next)?;
     }
     Ok(())
+}
+
+/// Opens the details panel of the taskbar strip, `height` logical pixels tall, or closes it with 0.
+/// Returns the height of the strip and the side the panel is on, so the page can lay both out.
+#[tauri::command]
+fn bar_popup(app: AppHandle, height: f64) -> Value {
+    let pulso = app.state::<Pulso>();
+    let (bar, cards, offset) = {
+        let shared = lock(&pulso.shared);
+        (
+            preference(&shared, "taskbar"),
+            bar_cards(&shared),
+            shared.preferences.get(BAR_X).and_then(Value::as_f64),
+        )
+    };
+    let Some(window) = main_window(&app).filter(|_| bar) else {
+        return Value::Null;
+    };
+    // The cast saturates, so a negative or invalid height closes the panel.
+    pulso.popup.store(height.ceil() as u32, Ordering::SeqCst);
+    place_bar(&app);
+    match bar_geometry(&window, cards, offset, 0.0) {
+        Some(strip) => json!({ "barHeight": strip.height, "below": strip.below }),
+        None => Value::Null,
+    }
 }
 
 #[tauri::command]
@@ -692,6 +752,11 @@ fn load_preferences(settings: &Path) -> Map<String, Value> {
         .and_then(|value| valid_preference(CARDS, value))
         .unwrap_or_else(all_cards);
     preferences.insert(CARDS.into(), cards);
+    let chosen = stored
+        .get(language::KEY)
+        .and_then(language::valid)
+        .unwrap_or_else(language::default);
+    preferences.insert(language::KEY.into(), chosen);
     if let Some(x) = stored
         .get(BAR_X)
         .and_then(Value::as_f64)
@@ -779,13 +844,26 @@ fn bar_cards(shared: &Shared) -> usize {
     }
 }
 
+/// Where the window of the taskbar strip goes.
+struct Strip {
+    position: PhysicalPosition<i32>,
+    size: PhysicalSize<u32>,
+    /// Logical pixels from the left edge of the screen, kept inside it.
+    offset: f64,
+    /// Height of the strip without the details panel, in logical pixels.
+    height: f64,
+    /// The taskbar is at the top, so the details panel opens under the strip.
+    below: bool,
+}
+
 /// The taskbar strip covers the taskbar of the window's screen, `offset` logical pixels from its left edge.
-/// Returns its physical position and size, and the offset kept inside the screen.
+/// A details panel `popup` logical pixels tall grows the window away from the taskbar.
 fn bar_geometry(
     window: &WebviewWindow,
     cards: usize,
     offset: Option<f64>,
-) -> Option<(PhysicalPosition<i32>, PhysicalSize<u32>, f64)> {
+    popup: f64,
+) -> Option<Strip> {
     let monitor: Monitor = window
         .current_monitor()
         .ok()
@@ -799,24 +877,28 @@ fn bar_geometry(
     let top = area.position.y - my;
     let limit = (120.0 * scale) as i32;
     // A taskbar that hides itself or sits on a side leaves a floating strip at the bottom.
-    let (y, height) = if bottom > 0 && bottom <= limit {
-        (my + mh - bottom, bottom)
+    let (y, height, below) = if bottom > 0 && bottom <= limit {
+        (my + mh - bottom, bottom, false)
     } else if top > 0 && top <= limit {
-        (my, top)
+        (my, top, true)
     } else {
         let height = (BAR_FLOAT * scale).round() as i32;
-        (my + mh - height, height)
+        (my + mh - height, height, false)
     };
     let width = (((BAR_EDGE + cards as f64 * BAR_ITEM) * scale).round() as i32).min(mw);
     let max = f64::from(mw - width) / scale;
     // By default it sits left of the clock and the tray icons.
     let offset = offset.unwrap_or(max - 320.0).clamp(0.0, max.max(0.0));
     let x = mx + (offset * scale).round() as i32;
-    Some((
-        PhysicalPosition::new(x, y),
-        PhysicalSize::new(width as u32, height as u32),
+    let extra = ((popup * scale).round() as i32).min(mh - height).max(0);
+    let top_edge = if below { y } else { y - extra };
+    Some(Strip {
+        position: PhysicalPosition::new(x, top_edge),
+        size: PhysicalSize::new(width as u32, (height + extra) as u32),
         offset,
-    ))
+        height: f64::from(height) / scale,
+        below,
+    })
 }
 
 fn place_bar(app: &AppHandle) {
@@ -831,14 +913,14 @@ fn place_bar(app: &AppHandle) {
             shared.preferences.get(BAR_X).and_then(Value::as_f64),
         )
     };
-    let Some((position, size, _)) = bar_geometry(&window, cards, offset) else {
+    let popup = f64::from(pulso.popup.load(Ordering::SeqCst));
+    let Some(strip) = bar_geometry(&window, cards, offset, popup) else {
         return;
     };
-    if window.inner_size().ok() != Some(size) {
-        let _ = window.set_size(size);
-    }
-    if window.outer_position().ok() != Some(position) {
-        let _ = window.set_position(position);
+    if window.inner_size().ok() != Some(strip.size)
+        || window.outer_position().ok() != Some(strip.position)
+    {
+        desktop::place(&window, strip.position, strip.size);
     }
 }
 
@@ -856,6 +938,8 @@ fn apply_layout(app: &AppHandle) {
     let Some(window) = main_window(app) else {
         return;
     };
+    // A new layout starts with the details panel closed.
+    pulso.popup.store(0, Ordering::SeqCst);
     // The strip never takes the focus, stays off the taskbar and above it.
     let _ = window.set_focusable(!bar);
     let _ = window.set_skip_taskbar(bar);
@@ -872,6 +956,8 @@ fn apply_layout(app: &AppHandle) {
 #[cfg(windows)]
 mod desktop {
     use std::ffi::c_void;
+
+    use tauri::{PhysicalPosition, PhysicalSize};
 
     #[link(name = "user32")]
     extern "system" {
@@ -934,6 +1020,30 @@ mod desktop {
         }
     }
 
+    /// Moves and resizes in one step, so the strip does not jump when the details panel opens.
+    /// The strip has no frame or shadow, so the window and the page have the same size.
+    pub fn place(
+        window: &tauri::WebviewWindow,
+        position: PhysicalPosition<i32>,
+        size: PhysicalSize<u32>,
+    ) {
+        // SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS
+        const FLAGS: u32 = 0x4 | 0x10 | 0x4000;
+        if let Ok(hwnd) = window.hwnd() {
+            unsafe {
+                SetWindowPos(
+                    hwnd.0,
+                    std::ptr::null_mut(),
+                    position.x,
+                    position.y,
+                    size.width as i32,
+                    size.height as i32,
+                    FLAGS,
+                )
+            };
+        }
+    }
+
     /// A game, video or presentation fills the monitor the strip sits on.
     pub fn fullscreen(window: &tauri::WebviewWindow) -> bool {
         const MONITOR_DEFAULTTONEAREST: u32 = 2;
@@ -982,7 +1092,18 @@ mod desktop {
 
 #[cfg(not(windows))]
 mod desktop {
+    use tauri::{PhysicalPosition, PhysicalSize};
+
     pub fn raise(_window: &tauri::WebviewWindow) {}
+
+    pub fn place(
+        window: &tauri::WebviewWindow,
+        position: PhysicalPosition<i32>,
+        size: PhysicalSize<u32>,
+    ) {
+        let _ = window.set_size(size);
+        let _ = window.set_position(position);
+    }
 
     pub fn fullscreen(_window: &tauri::WebviewWindow) -> bool {
         false
@@ -1068,11 +1189,12 @@ fn create_window(
 }
 
 fn create_tray(app: &AppHandle, pinned: bool, bar: bool) -> tauri::Result<()> {
-    let open = MenuItem::with_id(app, "open", "Open Pulso", true, None::<&str>)?;
-    let pin = CheckMenuItem::with_id(app, "pinned", "Always on top", true, pinned, None::<&str>)?;
-    let strip = CheckMenuItem::with_id(app, "taskbar", "Taskbar mode", true, bar, None::<&str>)?;
+    let words = language::words(&lock(&app.state::<Pulso>().shared).preferences);
+    let open = MenuItem::with_id(app, "open", words.open, true, None::<&str>)?;
+    let pin = CheckMenuItem::with_id(app, "pinned", words.pinned, true, pinned, None::<&str>)?;
+    let strip = CheckMenuItem::with_id(app, "taskbar", words.taskbar, true, bar, None::<&str>)?;
     let separator = PredefinedMenuItem::separator(app)?;
-    let leave = MenuItem::with_id(app, "quit", "Quit Pulso", true, None::<&str>)?;
+    let leave = MenuItem::with_id(app, "quit", words.quit, true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&open, &pin, &strip, &separator, &leave])?;
     TrayIconBuilder::with_id("main")
         .icon(Image::from_bytes(TRAY)?)
@@ -1109,6 +1231,7 @@ fn create_tray(app: &AppHandle, pinned: bool, bar: bool) -> tauri::Result<()> {
         })
         .build(app)?;
     *lock(&app.state::<Pulso>().check_items) = HashMap::from([("pinned", pin), ("taskbar", strip)]);
+    *lock(&app.state::<Pulso>().tray_actions) = Some([open, leave]);
     Ok(())
 }
 
@@ -1163,9 +1286,11 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
         config: Mutex::new(()),
         settings,
         check_items: Mutex::new(HashMap::new()),
+        tray_actions: Mutex::new(None),
         has_tray: Mutex::new(false),
         shown: AtomicU64::new(0),
         bar_suppressed: AtomicBool::new(false),
+        popup: AtomicU32::new(0),
     });
 
     // The taskbar can restore the window on desktops without a tray, so it only starts hidden with one.
@@ -1210,6 +1335,7 @@ fn main() {
             remove_folder,
             minimize,
             move_bar,
+            bar_popup,
             quit
         ])
         .setup(|app| setup(app.handle()))

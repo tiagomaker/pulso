@@ -6,61 +6,63 @@
   <title>Pulso</title>
   <link rel="stylesheet" href="styles.css">
   <script src="pulso-api.js" defer></script>
+  <script src="i18n.js" defer></script>
   <script src="ui.js" defer></script>
 </head>
 <body>
-  <div id="bar" class="bar" aria-label="Pulso on the taskbar" title="Drag to move · double-click to open Pulso">
+  <div id="bar" class="bar" aria-label="Pulso on the taskbar" data-i18n-label="Pulso on the taskbar" title="Click for details · drag to move · double-click to open Pulso" data-i18n-title="Click for details · drag to move · double-click to open Pulso">
     <span class="bar-grip" aria-hidden="true"><img src="assets/pulso.png" width="18" height="18" alt=""></span>
     <div id="bar-items" class="bar-items"></div>
-    <button class="icon-button bar-exit" id="bar-exit" aria-label="Open Pulso" title="Open Pulso"><span class="icon i-expand"></span></button>
+    <button class="icon-button bar-exit" id="bar-exit" aria-label="Open Pulso" data-i18n-label="Open Pulso" title="Open Pulso" data-i18n-title="Open Pulso"><span class="icon i-expand"></span></button>
   </div>
+  <div id="bar-panel" class="bar-panel" role="dialog" hidden></div>
   <div class="window">
     <header class="titlebar" data-tauri-drag-region>
       <div class="wordmark">
         <img src="assets/pulso.png" width="39" height="39" alt="">
-        <div><h1>Pulso</h1><p>Agent monitor</p></div>
+        <div><h1>Pulso</h1><p data-i18n="Agent monitor">Agent monitor</p></div>
       </div>
       <div class="window-actions">
-        <button class="icon-button" id="settings-open" aria-label="Preferences" title="Preferences"><span class="icon i-sliders"></span></button>
-        <button class="icon-button" id="pin" aria-label="Always on top" aria-pressed="true" title="Always on top"><span class="icon i-pin"></span></button>
+        <button class="icon-button" id="settings-open" aria-label="Preferences" data-i18n-label="Preferences" title="Preferences" data-i18n-title="Preferences"><span class="icon i-sliders"></span></button>
+        <button class="icon-button" id="pin" aria-label="Always on top" data-i18n-label="Always on top" aria-pressed="true" title="Always on top" data-i18n-title="Always on top"><span class="icon i-pin"></span></button>
         <button class="icon-button" id="discreet" aria-label="Discreet mode" aria-pressed="false" title="Discreet mode"><span class="icon i-eye"></span></button>
-        <button class="icon-button" id="taskbar" aria-label="Taskbar mode" aria-pressed="false" title="Taskbar mode"><span class="icon i-taskbar"></span></button>
-        <button class="icon-button" id="minimize" aria-label="Minimize" title="Minimize"><span class="icon i-minimize"></span></button>
-        <button class="icon-button close-button" id="close" aria-label="Close Pulso" title="Close Pulso"><span class="icon i-close"></span></button>
+        <button class="icon-button" id="taskbar" aria-label="Taskbar mode" data-i18n-label="Taskbar mode" aria-pressed="false" title="Taskbar mode" data-i18n-title="Taskbar mode"><span class="icon i-taskbar"></span></button>
+        <button class="icon-button" id="minimize" aria-label="Minimize" data-i18n-label="Minimize" title="Minimize" data-i18n-title="Minimize"><span class="icon i-minimize"></span></button>
+        <button class="icon-button close-button" id="close" aria-label="Close Pulso" data-i18n-label="Close Pulso" title="Close Pulso" data-i18n-title="Close Pulso"><span class="icon i-close"></span></button>
       </div>
     </header>
 
-    <nav class="tab-wrap" aria-label="Views">
-      <div class="tabs" role="tablist" aria-label="Pulso panel">
-        <button id="overview-tab" role="tab" aria-controls="overview" aria-selected="true"><span class="icon i-dashboard"></span> Overview</button>
-        <button id="activity-tab" role="tab" aria-controls="activity" aria-selected="false" tabindex="-1"><span class="icon i-activity"></span> Activity <span id="waiting-count" class="tab-count" hidden></span></button>
+    <nav class="tab-wrap" aria-label="Views" data-i18n-label="Views">
+      <div class="tabs" role="tablist" aria-label="Pulso panel" data-i18n-label="Pulso panel">
+        <button id="overview-tab" role="tab" aria-controls="overview" aria-selected="true"><span class="icon i-dashboard"></span> <span data-i18n="Overview">Overview</span></button>
+        <button id="activity-tab" role="tab" aria-controls="activity" aria-selected="false" tabindex="-1"><span class="icon i-activity"></span> <span data-i18n="Activity">Activity</span> <span id="waiting-count" class="tab-count" hidden></span></button>
       </div>
     </nav>
 
     <main id="content">
       <section id="overview" role="tabpanel" aria-labelledby="overview-tab">
         <div class="section-head">
-          <h2>Usage</h2>
-          <span class="date-label"><span class="icon i-clock"></span> Today</span>
+          <h2 data-i18n="Usage">Usage</h2>
+          <span class="date-label"><span class="icon i-clock"></span> <span data-i18n="Today">Today</span></span>
         </div>
-        <div id="providers" class="provider-grid" aria-label="Usage by agent"></div>
-        <div id="carousel-dots" class="carousel-dots" role="group" aria-label="Choose agent" hidden></div>
-        <div id="demo-banner" class="demo-banner" hidden><span>Demo data</span><button class="text-button" id="demo-stop">Back to monitor</button></div>
+        <div id="providers" class="provider-grid" aria-label="Usage by agent" data-i18n-label="Usage by agent"></div>
+        <div id="carousel-dots" class="carousel-dots" role="group" aria-label="Choose agent" data-i18n-label="Choose agent" hidden></div>
+        <div id="demo-banner" class="demo-banner" hidden><span data-i18n="Demo data">Demo data</span><button class="text-button" id="demo-stop" data-i18n="Back to monitor">Back to monitor</button></div>
 
         <div class="section-head activity-heading">
-          <h2>Recent activity</h2>
-          <button class="text-button" id="activity-open">See all <span class="icon i-arrow"></span></button>
+          <h2 data-i18n="Recent activity">Recent activity</h2>
+          <button class="text-button" id="activity-open"><span data-i18n="See all">See all</span> <span class="icon i-arrow"></span></button>
         </div>
         <div id="recent-list" class="activity-list"></div>
       </section>
 
       <section id="activity" role="tabpanel" aria-labelledby="activity-tab" hidden>
-        <div class="section-head timeline-head"><h2>Activity</h2><span id="activity-total" class="date-label"></span></div>
-        <div class="filters" role="group" aria-label="Filter by status">
-          <button type="button" data-filter="all" aria-pressed="true">All</button>
-          <button type="button" data-filter="waiting" aria-pressed="false">Waiting</button>
-          <button type="button" data-filter="working" aria-pressed="false">In progress</button>
-          <button type="button" data-filter="done" aria-pressed="false">Completed</button>
+        <div class="section-head timeline-head"><h2 data-i18n="Activity">Activity</h2><span id="activity-total" class="date-label"></span></div>
+        <div class="filters" role="group" aria-label="Filter by status" data-i18n-label="Filter by status">
+          <button type="button" data-filter="all" aria-pressed="true" data-i18n="All">All</button>
+          <button type="button" data-filter="waiting" aria-pressed="false" data-i18n="Waiting">Waiting</button>
+          <button type="button" data-filter="working" aria-pressed="false" data-i18n="In progress">In progress</button>
+          <button type="button" data-filter="done" aria-pressed="false" data-i18n="Completed">Completed</button>
         </div>
         <div id="full-list" class="activity-list"></div>
       </section>
@@ -68,76 +70,82 @@
 
     <footer class="footer">
       <div class="connection"><span id="connection-dot" class="status-dot"></span><span id="status-text" role="status">Reading local sessions…</span></div>
-      <button class="icon-button" id="refresh" aria-label="Refresh data" title="Refresh data"><span class="icon i-refresh"></span></button>
+      <button class="icon-button" id="refresh" aria-label="Refresh data" data-i18n-label="Refresh data" title="Refresh data" data-i18n-title="Refresh data"><span class="icon i-refresh"></span></button>
     </footer>
   </div>
 
   <dialog id="settings" aria-labelledby="settings-title">
-    <div class="dialog-title"><h2 id="settings-title">Preferences</h2><button class="icon-button dialog-close" aria-label="Close preferences" title="Close"><span class="icon i-close"></span></button></div>
+    <div class="dialog-title"><h2 id="settings-title" data-i18n="Preferences">Preferences</h2><button class="icon-button dialog-close" aria-label="Close preferences" data-i18n-label="Close preferences" title="Close" data-i18n-title="Close"><span class="icon i-close"></span></button></div>
     <div class="dialog-content">
       <div class="preference-group">
-        <label class="preference"><span>Always on top</span><input class="toggle" type="checkbox" data-preference="pinned"></label>
-        <label class="preference"><span>System notifications<small>Alerts for requests, replies and errors</small></span><input class="toggle" type="checkbox" data-preference="notifications"></label>
-        <label class="preference"><span>Hide projects<small>Hides project names and session text</small></span><input class="toggle" type="checkbox" data-preference="private"></label>
-        <label class="preference"><span>Start at login<small>Opens Pulso in the tray when you sign in</small></span><input class="toggle" type="checkbox" data-preference="autostart"></label>
+        <label class="preference"><span data-i18n="Always on top">Always on top</span><input class="toggle" type="checkbox" data-preference="pinned"></label>
+        <label class="preference"><span><span data-i18n="System notifications">System notifications</span><small data-i18n="Alerts for requests, replies and errors">Alerts for requests, replies and errors</small></span><input class="toggle" type="checkbox" data-preference="notifications"></label>
+        <label class="preference"><span><span data-i18n="Hide projects">Hide projects</span><small data-i18n="Hides project names and session text">Hides project names and session text</small></span><input class="toggle" type="checkbox" data-preference="private"></label>
+        <label class="preference"><span><span data-i18n="Start at login">Start at login</span><small data-i18n="Opens Pulso in the tray when you sign in">Opens Pulso in the tray when you sign in</small></span><input class="toggle" type="checkbox" data-preference="autostart"></label>
+        <label class="preference"><span data-i18n="Language">Language</span>
+          <select id="language" class="select">
+            <option value="en" lang="en">English</option>
+            <option value="pt-BR" lang="pt-BR">Português (Brasil)</option>
+          </select>
+        </label>
       </div>
 
-      <h3>Discreet mode carousel</h3>
+      <h3 data-i18n="Discreet mode carousel">Discreet mode carousel</h3>
       <div class="preference-group">
         <label class="preference"><span>Claude Code</span><input class="toggle" type="checkbox" data-card="claude"></label>
         <label class="preference"><span>Codex</span><input class="toggle" type="checkbox" data-card="codex"></label>
-        <label class="preference"><span>Gemini<small>Read from Gemini CLI logs</small></span><input class="toggle" type="checkbox" data-card="gemini"></label>
+        <label class="preference"><span>Gemini<small data-i18n="Read from Gemini CLI logs">Read from Gemini CLI logs</small></span><input class="toggle" type="checkbox" data-card="gemini"></label>
       </div>
 
-      <h3>Your AI tools</h3>
+      <h3 data-i18n="Your AI tools">Your AI tools</h3>
       <div class="integration">
-        <div><strong>Setup assistant</strong><p>Looks again for Claude Code, Codex and Gemini on this computer and in WSL.</p></div>
-        <button class="button" id="setup-open">Search again</button>
+        <div><strong data-i18n="Setup assistant">Setup assistant</strong><p data-i18n="Looks again for Claude Code, Codex and Gemini on this computer and in WSL.">Looks again for Claude Code, Codex and Gemini on this computer and in WSL.</p></div>
+        <button class="button" id="setup-open" data-i18n="Search again">Search again</button>
       </div>
 
-      <h3>Integrations</h3>
+      <h3 data-i18n="Integrations">Integrations</h3>
       <div class="integration">
-        <div><strong>Claude Code limits</strong><p id="claude-integration-text">Use the status line to receive the quotas your plan provides.</p></div>
+        <div><strong data-i18n="Claude Code limits">Claude Code limits</strong><p id="claude-integration-text">Use the status line to receive the quotas your plan provides.</p></div>
         <button class="button" data-provider="claude">Enable</button>
       </div>
       <div class="integration">
-        <div><strong>Codex approvals</strong><p id="codex-integration-text">Get an alert when Codex asks for permission.</p></div>
+        <div><strong data-i18n="Codex approvals">Codex approvals</strong><p id="codex-integration-text">Get an alert when Codex asks for permission.</p></div>
         <button class="button" data-provider="codex">Enable</button>
       </div>
       <p id="settings-error" class="settings-error" role="status" hidden></p>
     </div>
-    <div class="dialog-footer"><button class="text-button" id="demo-toggle">View demo</button><button class="text-button quit-button" id="quit">Quit Pulso</button></div>
+    <div class="dialog-footer"><button class="text-button" id="demo-toggle">View demo</button><button class="text-button quit-button" id="quit" data-i18n="Quit Pulso">Quit Pulso</button></div>
   </dialog>
 
   <dialog id="setup" aria-labelledby="setup-title">
-    <div class="dialog-title"><h2 id="setup-title">Welcome to Pulso</h2><button class="icon-button dialog-close" aria-label="Close assistant" title="Close"><span class="icon i-close"></span></button></div>
+    <div class="dialog-title"><h2 id="setup-title" data-i18n="Welcome to Pulso">Welcome to Pulso</h2><button class="icon-button dialog-close" aria-label="Close assistant" data-i18n-label="Close assistant" title="Close" data-i18n-title="Close"><span class="icon i-close"></span></button></div>
     <div class="dialog-content">
-      <p class="setup-lead">Pulso shows how much you have used your AI coding tools. First, let’s find them.</p>
-      <p class="setup-searching" id="setup-searching" role="status"><span class="icon i-refresh"></span>Looking for your AI tools…</p>
+      <p class="setup-lead" data-i18n="Pulso shows how much you have used your AI coding tools. First, let’s find them.">Pulso shows how much you have used your AI coding tools. First, let’s find them.</p>
+      <p class="setup-searching" id="setup-searching" role="status"><span class="icon i-refresh"></span><span data-i18n="Looking for your AI tools…">Looking for your AI tools…</span></p>
       <div id="setup-results" hidden>
         <ul class="setup-agents" id="setup-agents"></ul>
         <div class="setup-none" id="setup-none" hidden>
-          <strong>No AI coding tools found</strong>
-          <p>Pulso tracks tools that work on your code: Claude Code, Codex and Gemini CLI, in the terminal or in your editor. Chats on the ChatGPT, Claude or Gemini websites do not show up here.</p>
-          <p>If you install one of them later, use “Search again”.</p>
+          <strong data-i18n="No AI coding tools found">No AI coding tools found</strong>
+          <p data-i18n="Pulso tracks tools that work on your code: Claude Code, Codex and Gemini CLI, in the terminal or in your editor. Chats on the ChatGPT, Claude or Gemini websites do not show up here.">Pulso tracks tools that work on your code: Claude Code, Codex and Gemini CLI, in the terminal or in your editor. Chats on the ChatGPT, Claude or Gemini websites do not show up here.</p>
+          <p data-i18n="If you install one of them later, use “Search again”.">If you install one of them later, use “Search again”.</p>
         </div>
         <div id="setup-stopped"></div>
-        <h3>Other folders</h3>
-        <p class="setup-hint">Do you use these tools under another account, from a copy or on an external drive? Choose the <code>.claude</code>, <code>.codex</code> or <code>.gemini</code> folder, or the user folder that contains one of them.</p>
+        <h3 data-i18n="Other folders">Other folders</h3>
+        <p class="setup-hint" data-i18n="Do you use these tools under another account, from a copy or on an external drive? Choose the `.claude`, `.codex` or `.gemini` folder, or the user folder that contains one of them.">Do you use these tools under another account, from a copy or on an external drive? Choose the <code>.claude</code>, <code>.codex</code> or <code>.gemini</code> folder, or the user folder that contains one of them.</p>
         <ul class="setup-folders" id="setup-folders"></ul>
-        <button class="text-button" id="setup-pick"><span class="icon i-arrow"></span>Search another folder…</button>
+        <button class="text-button" id="setup-pick"><span class="icon i-arrow"></span><span data-i18n="Search another folder…">Search another folder…</span></button>
         <div class="integration setup-quota" id="setup-quota" hidden>
-          <div><strong>Claude quota</strong><p id="setup-quota-text">Pulso reads your quota through the Claude Code status line. Your current status line keeps showing.</p></div>
+          <div><strong data-i18n="Claude quota">Claude quota</strong><p id="setup-quota-text">Pulso reads your quota through the Claude Code status line. Your current status line keeps showing.</p></div>
           <button class="button" id="setup-quota-button">Show how much Claude quota you have left</button>
         </div>
       </div>
       <p id="setup-error" class="settings-error" role="alert" hidden></p>
     </div>
-    <div class="dialog-footer"><button class="text-button" id="setup-again">Search again</button><button class="button setup-done" id="setup-done">Done</button></div>
+    <div class="dialog-footer"><button class="text-button" id="setup-again" data-i18n="Search again">Search again</button><button class="button setup-done" id="setup-done" data-i18n="Done">Done</button></div>
   </dialog>
 
   <dialog id="details" aria-labelledby="detail-title">
-    <div class="dialog-title"><h2 id="detail-title">Session</h2><button class="icon-button dialog-close" aria-label="Close details" title="Close"><span class="icon i-close"></span></button></div>
+    <div class="dialog-title"><h2 id="detail-title">Session</h2><button class="icon-button dialog-close" aria-label="Close details" data-i18n-label="Close details" title="Close" data-i18n-title="Close"><span class="icon i-close"></span></button></div>
     <div class="dialog-content detail-body">
       <p id="detail-meta" class="detail-meta"></p>
       <p id="detail-text" class="detail-text"></p>

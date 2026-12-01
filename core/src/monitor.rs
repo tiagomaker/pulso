@@ -86,6 +86,8 @@ pub struct ProviderSummary {
     pub found: bool,
     pub windows: Vec<WindowOut>,
     pub last_activity: i64,
+    /// The model the most recent main session used; empty when no log names one.
+    pub model: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -933,6 +935,11 @@ impl LocalMonitor {
                     .iter()
                     .map(|session| session.modified)
                     .fold(0, i64::max),
+                model: sessions
+                    .iter()
+                    .filter(|session| !session.sidechain && !session.model.is_empty())
+                    .max_by_key(|session| session.model_at)
+                    .map_or_else(String::new, |session| session.model.clone()),
             });
         }
 

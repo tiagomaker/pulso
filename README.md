@@ -139,6 +139,7 @@ The window shrinks to 300 px and shows only the usage cards, as a carousel:
 Pulso becomes a strip the height of the taskbar, on top of it:
 
 - it shows the same agents as the carousel side by side, with the 5 h and 7-day windows or today's tokens;
+- **click an agent** to open a panel with the model in use, how long until each limit renews (and the time of day) and today's tokens. Click the agent again, use the close button or move the pointer away to close it;
 - drag the strip sideways to change its position, which is saved;
 - the strip **does not take focus** and does not appear in the taskbar, so it does not get in the way of what you are using;
 - on Windows, it **disappears while a game, video or presentation fills the whole screen** of its monitor and comes back when the app leaves full screen;
@@ -153,8 +154,9 @@ Pulso becomes a strip the height of the taskbar, on top of it:
 | --- | --- | --- |
 | Always on top | On | Keeps the window on top of the others (the same as the pin button). |
 | System notifications | On | Alerts for waiting sessions, completed replies and errors. |
-| Hide projects | Off | Hides project names and session text. |
+| Hide projects | Off | Hides project names, session text and the model name. |
 | Start at login | Off | Opens Pulso in the tray when you sign in to the computer. |
+| Language | English | **English** or **Português (Brasil)**, for the window, the tray, notifications and the date and number formats. Session messages and project names are never translated. |
 | Discreet mode carousel | All | Which agents appear in discreet mode and in the strip. |
 | Your AI tools | — | Opens the assistant again with **Search again**. |
 | Integrations | Off | Turns Claude Code limits and Codex approvals on and off. |
@@ -244,7 +246,7 @@ Review the hook with `/hooks` in the terminal or under **Settings → Hooks** in
 In short:
 
 - Pulso **does not access the internet**. There is no telemetry, usage analytics, automatic updating or error report submission;
-- it reads the conversations only to count tokens and to show the state and an excerpt of each session. The **Hide projects** option hides names and excerpts;
+- it reads the conversations only to count tokens and to show the state and an excerpt of each session. The **Hide projects** option hides project names, excerpts and the model name;
 - system notifications show only the state and the agent's name, never the content;
 - the interface runs with a content security policy (CSP) that blocks any external connection.
 

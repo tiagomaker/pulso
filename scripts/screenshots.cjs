@@ -33,9 +33,9 @@ function mock(options) {
     snapshot: {
       at: now,
       providers: [
-        { id: 'claude', name: 'Claude Code', tokens: 1_284_300, partial: false, found: true, windows: windows(46, 71, 97, 3), lastActivity: now },
-        { id: 'codex', name: 'Codex', tokens: 412_800, partial: false, found: true, windows: windows(23, 58, 164, 5), lastActivity: now },
-        { id: 'gemini', name: 'Gemini', tokens: 96_500, partial: false, found: true, windows: [], lastActivity: now },
+        { id: 'claude', name: 'Claude Code', model: 'claude-opus-5-5', tokens: 1_284_300, partial: false, found: true, windows: windows(46, 71, 97, 3), lastActivity: now },
+        { id: 'codex', name: 'Codex', model: 'gpt-5-codex', tokens: 412_800, partial: false, found: true, windows: windows(23, 58, 164, 5), lastActivity: now },
+        { id: 'gemini', name: 'Gemini', model: 'gemini-2.5-pro', tokens: 96_500, partial: false, found: true, windows: [], lastActivity: now },
       ],
       rows: [
         row('r1', 'claude', 'waiting', 1, 'online-store', 'Can I run the migration on the test database before changing the orders screen?', 'approval'),
