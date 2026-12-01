@@ -11,6 +11,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Added
 
 - **Language** setting in **Preferences**: **English** or **Português (Brasil)**. It applies right away to the window, the tray, notifications, the folder picker and the date and number formats. Session messages and project names are never translated.
+- **Taskbar mode:** clicking an agent opens a panel with the model in use, how long until each limit renews and today's tokens. With **Hide projects** on, the model is hidden.
 
 ### Changed
 

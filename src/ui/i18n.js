@@ -9,7 +9,7 @@
     'pt-BR': {
       // Window and titlebar
       'Pulso on the taskbar': 'Pulso na barra de tarefas',
-      'Drag to move · double-click to open Pulso': 'Arraste para mover · duplo clique abre o Pulso',
+      'Click for details · drag to move · double-click to open Pulso': 'Clique para ver detalhes · arraste para mover · duplo clique abre o Pulso',
       'Open Pulso': 'Abrir o Pulso',
       'Agent monitor': 'Monitor de agentes',
       'Preferences': 'Preferências',
@@ -76,6 +76,10 @@
       'Waiting for data': 'Aguardando dados',
       'Resets {when}': 'Reinício {when}',
       'Resets on {date}': 'Reinício em {date}',
+      'Resets in {duration} · {when}': 'Reinício em {duration} · {when}',
+      'Model': 'Modelo',
+      'Not reported': 'Não informado',
+      'Hidden': 'Oculto',
       '{count} local tokens recorded today': '{count} tokens locais registrados hoje',
       'Tokens today · partial': 'Tokens de hoje · parcial',
       'Tokens today': 'Tokens de hoje',

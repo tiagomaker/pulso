@@ -55,6 +55,9 @@ pub struct Session {
     pub sidechain: bool,
     pub project: String,
     pub name: String,
+    /// The model of the latest answer or turn, and when it was seen.
+    pub model: String,
+    pub model_at: i64,
     pub active: Option<Activity>,
     pub question: Option<Activity>,
     pub last_text: String,
@@ -195,6 +198,8 @@ impl Session {
             sidechain,
             project: String::new(),
             name: String::new(),
+            model: String::new(),
+            model_at: 0,
             active: None,
             question: None,
             last_text: String::new(),
@@ -298,6 +303,7 @@ impl Session {
         match get(record, "type").as_str().unwrap_or("") {
             "user" => self.working(at, String::new(), true),
             "gemini" => {
+                self.set_model(get(record, "model"), at);
                 if let Some(total) =
                     finite(get(get(record, "tokens"), "total")).filter(|total| *total > 0.0)
                 {
@@ -383,6 +389,9 @@ impl Session {
         }
         if self.sidechain {
             return;
+        }
+        if record_type == "turn_context" {
+            self.set_model(get(p, "model"), at);
         }
 
         if record_type == "event_msg" {
@@ -519,6 +528,15 @@ impl Session {
         }
     }
 
+    fn set_model(&mut self, model: &Value, at: i64) {
+        let model = clean(model, 60);
+        // Claude Code writes `<synthetic>` on messages that no model produced.
+        if !model.is_empty() && !model.starts_with('<') && at >= self.model_at {
+            self.model = model;
+            self.model_at = at;
+        }
+    }
+
     fn take_claude_usage(&mut self, message: &Value, usage_key: &str, at: i64) {
         let usage = get(message, "usage");
         if !truthy(usage) || usage_key.is_empty() {
@@ -569,6 +587,9 @@ impl Session {
         }
         if self.sidechain || truthy(get(record, "isSidechain")) {
             return;
+        }
+        if record_type == "assistant" {
+            self.set_model(get(message, "model"), at);
         }
 
         if record_type == "user"

@@ -199,6 +199,8 @@ Text is cleaned before it reaches the screen: internal markup is removed, whites
 
 "Today" is the day in your computer's time zone (`js::local_day`). A limit is considered **stale** when the reset time has already passed or, if there is no time, when the last report is more than 7 days old. The interface shows that state instead of an old number.
 
+Each provider also carries `model`: the model named by the latest answer or turn of its most recent main session (subagent sessions are ignored), or empty when no log names one.
+
 ## Live sessions and approval requests
 
 ### Claude Code
@@ -290,6 +292,7 @@ The scan also reports which WSL distros are not running, so that the setup assis
 | `wake_distro` | Starts a WSL distro (only on click). |
 | `pick_folder` / `remove_folder` | Adds or removes a chosen folder. |
 | `minimize`, `move_bar`, `quit` | Window and bar control. |
+| `bar_popup` | In taskbar mode, makes the strip window taller by the height of the details panel (`0` closes it) and says whether the panel goes above or below the strip. |
 
 ### Window security
 
@@ -302,8 +305,8 @@ The scan also reports which WSL distros are not running, so that the setup assis
 - **Tray:** "Open Pulso", "Always on top", "Taskbar mode" and "Quit Pulso". A left click opens the window.
 - **Notifications:** shown for `waiting`, `done` or `error` rows from the last **45 seconds**, at most **3 per cycle**. They use the titles "Session waiting", "Response complete" and "The session hit an error". On Windows, the app registers itself under `HKCU\Software\Classes\AppUserModelId\io.pulsodesktop.app` so that notifications show Pulso's name and icon.
 - **Discreet mode:** the window becomes a carousel with only the usage cards you selected.
-- **Taskbar mode:** a strip the height of the system taskbar, which can be dragged horizontally (`move_bar`). The position is saved in `barX`. On Windows, the strip hides when another program is full screen (`desktop::fullscreen`).
-- **Private mode:** the "Hide projects" option erases the rows' message, name and project **before** sending them to the interface (`state_value`). That way, this text never even reaches the window.
+- **Taskbar mode:** a strip the height of the system taskbar, which can be dragged horizontally (`move_bar`). The position is saved in `barX`. On Windows, the strip hides when another program is full screen (`desktop::fullscreen`). Clicking an agent opens a details panel in the same window (`bar_popup`).
+- **Private mode:** the "Hide projects" option erases the rows' message, name and project, and each provider's model, **before** sending them to the interface (`state_value`). That way, this text never even reaches the window.
 
 ### Start at login (`autostart.rs`)
 

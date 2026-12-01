@@ -5,6 +5,11 @@ const api = window.pulso;
 const agents = { claude: 'Claude Code', codex: 'Codex', gemini: 'Gemini' };
 const providerIcons = { claude: 'claude', codex: 'terminal', gemini: 'sparkle' };
 const ROTATE_MS = 6000;
+// Pointer travel that turns a click on the taskbar strip into a drag.
+const DRAG_THRESHOLD = 4;
+const DOUBLE_CLICK_MS = 500;
+// How long the details panel stays open after the pointer leaves the window.
+const POPUP_LINGER_MS = 1200;
 const i18n = window.i18n;
 const { t, translateError } = i18n;
 // Set by applyLanguage, together with the language they format for.
@@ -30,6 +35,11 @@ let discreetPending = null;
 let taskbarPending = null;
 let lastBar = '';
 let drag = null;
+// The agent whose details are open over the taskbar strip, as { id, at }.
+let popup = null;
+let popupHeight = 0;
+let popupTimer = null;
+let lastPopup = '';
 let setupScan = null;
 let setupBusy = false;
 let setupOffered = false;
@@ -93,7 +103,19 @@ function quotaLabel(key, value) {
   return `${minutes} min`;
 }
 
-function quotaLine(key, quota) {
+// "3 d 4 h", "3 h 12 min" or "8 min" until a quota renews.
+function timeUntil(milliseconds) {
+  const minutes = Math.max(1, Math.ceil(milliseconds / 60_000));
+  if (minutes >= 1440) {
+    const hours = Math.floor(minutes % 1440 / 60);
+    return `${Math.floor(minutes / 1440)} d${hours ? ` ${hours} h` : ''}`;
+  }
+  if (minutes < 60) return `${minutes} min`;
+  return `${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${minutes % 60} min` : ''}`;
+}
+
+// With `countdown`, the reset label also says how long is left.
+function quotaLine(key, quota, countdown = false) {
   const line = element('div', 'quota-line');
   const title = quotaLabel(key, quota);
   const known = quota && !quota.stale;
@@ -109,10 +131,14 @@ function quotaLine(key, quota) {
 
   header.append(element('span', '', title), element('span', '', known ? `${exact.format(Math.round(quota.percent))}%` : '—'));
   let reset = '\u00a0';
-  if (quota?.stale) reset = t('Waiting for data');
+  const left = quota?.resetsAt - Date.now();
+  if (quota?.stale || (countdown && left <= 0)) reset = t('Waiting for data');
   else if (quota?.resetsAt) {
-    const when = date.format(quota.resetsAt) === date.format(new Date()) ? hour.format(quota.resetsAt) : date.format(quota.resetsAt);
-    reset = t('Resets {when}', { when });
+    const today = date.format(quota.resetsAt) === date.format(new Date());
+    if (countdown) {
+      const when = today ? hour.format(quota.resetsAt) : `${date.format(quota.resetsAt)} ${hour.format(quota.resetsAt)}`;
+      reset = t('Resets in {duration} · {when}', { duration: timeUntil(left), when });
+    } else reset = t('Resets {when}', { when: today ? hour.format(quota.resetsAt) : date.format(quota.resetsAt) });
     line.title = t('Resets on {date}', { date: fullDate.format(quota.resetsAt) });
   }
   line.append(header, progress, element('span', 'reset-label', reset));
@@ -143,22 +169,25 @@ function providerCard(provider) {
   }
   card.append(heading, total, quota);
   if (!provider.windows.length) {
-    if (provider.id === 'claude' && !state.integrationStatus.claude) {
-      const link = element('button', 'text-button', t('Set up limits'));
-      link.id = 'claude-limits';
-      link.addEventListener('click', openSettings);
-      card.append(link);
-    } else if (provider.id === 'gemini') {
-      const message = element('small', 'reset-label', t('No limits reported'));
-      message.title = t('Gemini CLI does not record quotas in its local files.');
-      card.append(message);
-    } else {
-      const message = element('small', 'reset-label', t('Limits appear after use'));
-      message.title = t('Quotas appear after a reply in a session on a plan that provides limits.');
-      card.append(message);
-    }
+    const notice = limitsNotice(provider, openSettings);
+    if (notice.tagName === 'BUTTON') notice.id = 'claude-limits';
+    card.append(notice);
   }
   return card;
+}
+
+// What to show when an agent reported no limits.
+function limitsNotice(provider, setUp) {
+  if (provider.id === 'claude' && !state.integrationStatus.claude) {
+    const link = element('button', 'text-button', t('Set up limits'));
+    link.addEventListener('click', setUp);
+    return link;
+  }
+  const gemini = provider.id === 'gemini';
+  const message = element('small', 'reset-label', t(gemini ? 'No limits reported' : 'Limits appear after use'));
+  message.title = t(gemini ? 'Gemini CLI does not record quotas in its local files.'
+    : 'Quotas appear after a reply in a session on a plan that provides limits.');
+  return message;
 }
 
 function shortWindow(quota, key) {
@@ -197,17 +226,113 @@ function barItem(provider) {
     lines.classList.add('tokens');
     lines.append(element('strong', '', provider.found ? compact.format(provider.tokens) : '—'), element('span', 'bar-key', t('tokens today')));
   }
-  item.title = tips.join('\n');
+  // The empty title keeps the strip's own tooltip from covering the open details.
+  item.title = popup ? '' : tips.join('\n');
+  item.dataset.agent = provider.id;
+  item.classList.toggle('active', popup?.id === provider.id);
   item.append(badge, lines);
   return item;
 }
 
 function renderBar(providers) {
   const cards = providers.filter(provider => carouselCards().includes(provider.id));
-  const signature = JSON.stringify([language, cards]);
+  const signature = JSON.stringify([language, popup?.id, cards]);
   if (signature === lastBar) return;
   lastBar = signature;
   $('bar-items').replaceChildren(...cards.map(barItem));
+}
+
+function panelRow(label, value) {
+  const row = element('div', 'panel-row');
+  row.append(element('span', '', label), element('strong', '', value));
+  return row;
+}
+
+// The fuller view of one agent: its model, when each limit renews and today's tokens.
+function panelContent(provider) {
+  const head = element('div', 'panel-head');
+  const badge = element('span', 'provider-icon');
+  badge.append(icon(providerIcons[provider.id] || 'terminal'));
+  const close = element('button', 'icon-button');
+  close.type = 'button';
+  close.title = t('Close details');
+  close.setAttribute('aria-label', t('Close details'));
+  close.append(icon('close'));
+  close.addEventListener('click', dismissPopup);
+  head.append(badge, element('h3', '', provider.name), close);
+
+  // Private mode comes first: the app sends no model then.
+  const model = state.preferences.private ? t('Hidden') : provider.model || t('Not reported');
+  const windows = new Map(provider.windows.map(window => [window.key, window]));
+  const limits = windows.size
+    ? ['short', 'weekly', 'spend'].filter(key => key !== 'spend' || windows.has(key)).map(key => quotaLine(key, windows.get(key), true))
+    : [limitsNotice(provider, async () => { await setTaskbar(false); openSettings(); })];
+  const tokens = panelRow(t(provider.partial ? 'Tokens today · partial' : 'Tokens today'),
+    provider.found ? compact.format(provider.tokens) : '—');
+  return [head, panelRow(t('Model'), model), ...limits, tokens];
+}
+
+function renderPopup(providers) {
+  if (!popup) return;
+  const provider = providers.find(item => item.id === popup.id && carouselCards().includes(item.id));
+  if (!provider) return closePopup();
+  // The minute keeps the countdown current.
+  const signature = JSON.stringify([language, provider, state.preferences.private, state.integrationStatus.claude,
+    Math.floor(Date.now() / 60_000)]);
+  if (signature === lastPopup) return;
+  lastPopup = signature;
+  const panel = $('bar-panel');
+  panel.className = `bar-panel ${provider.id}`;
+  panel.setAttribute('aria-label', provider.name);
+  panel.replaceChildren(...panelContent(provider));
+  panel.hidden = false;
+  fitPopup();
+}
+
+// The app grows the window by the panel's height, away from the taskbar, and says where the strip ended up.
+function fitPopup() {
+  const height = $('bar-panel').offsetHeight;
+  if (height === popupHeight) return;
+  popupHeight = height;
+  api.barPopup(height).then(layout => {
+    if (!popup || !layout) return;
+    document.documentElement.style.setProperty('--bar-height', `${layout.barHeight}px`);
+    document.body.classList.toggle('popup-below', layout.below);
+  }).catch(() => {});
+}
+
+function togglePopup(id) {
+  const now = Date.now();
+  if (popup?.id === id) {
+    // The second click of a double click leaves the panel alone: the double click opens Pulso.
+    if (now - popup.at >= DOUBLE_CLICK_MS) dismissPopup();
+    return;
+  }
+  // Read before the window grows, while it is still as tall as the strip.
+  if (!document.body.classList.contains('popup-open')) {
+    document.documentElement.style.setProperty('--bar-height', `${window.innerHeight}px`);
+    document.body.classList.add('popup-open');
+  }
+  popup = { id, at: now };
+  lastPopup = '';
+  render();
+}
+
+function closePopup() {
+  clearTimeout(popupTimer);
+  if (!popup) return;
+  popup = null;
+  popupHeight = 0;
+  lastBar = '';
+  $('bar-panel').hidden = true;
+  // The strip stays pinned to its edge until the window has shrunk back.
+  const settle = () => { if (!popup) document.body.classList.remove('popup-open', 'popup-below'); };
+  api.barPopup(0).then(settle, settle);
+}
+
+function dismissPopup() {
+  closePopup();
+  render();
 }
 
 function rowMeta(row) {
@@ -281,7 +406,10 @@ function render() {
   const taskbar = isTaskbar();
   document.body.classList.toggle('discreet', discreet);
   document.body.classList.toggle('taskbar', taskbar);
-  if (taskbar) renderBar(providers);
+  if (taskbar) {
+    renderBar(providers);
+    renderPopup(providers);
+  } else closePopup();
 
   if (signature !== lastRender) {
     const focus = document.activeElement?.dataset.row;
@@ -457,7 +585,9 @@ function startDrag(event) {
   if (event.button !== 0 || event.target.closest('button')) return;
   event.preventDefault();
   $('bar').setPointerCapture(event.pointerId);
-  drag = { id: event.pointerId, x: event.screenX, pending: 0, frame: 0, moved: false };
+  // The capture retargets later events to the strip, so the clicked agent is noted now.
+  const provider = event.target.closest('.bar-item')?.dataset.agent;
+  drag = { id: event.pointerId, provider, start: event.screenX, x: event.screenX, pending: 0, frame: 0, moved: false };
   document.body.classList.add('dragging');
 }
 
@@ -465,7 +595,11 @@ function moveDrag(event) {
   if (!drag || event.pointerId !== drag.id) return;
   drag.pending += event.screenX - drag.x;
   drag.x = event.screenX;
-  if (Math.abs(drag.pending) >= 1) drag.moved = true;
+  if (!drag.moved) {
+    if (Math.abs(event.screenX - drag.start) < DRAG_THRESHOLD) return;
+    drag.moved = true;
+    dismissPopup();
+  }
   if (drag.frame) return;
   drag.frame = requestAnimationFrame(() => {
     if (!drag) return;
@@ -479,10 +613,11 @@ function moveDrag(event) {
 function endDrag(event) {
   if (!drag || event.pointerId !== drag.id) return;
   if (drag.frame) cancelAnimationFrame(drag.frame);
-  const { pending, moved } = drag;
+  const { pending, moved, provider } = drag;
   drag = null;
   document.body.classList.remove('dragging');
   if (moved) api.moveBar(pending, true).catch(() => {});
+  else if (provider && event.type === 'pointerup') togglePopup(provider);
 }
 
 function setView(next, focus = false) {
@@ -516,9 +651,9 @@ function sampleData() {
   ];
   return {
     providers: [
-      { id: 'claude', name: 'Claude Code', found: true, tokens: 148200, windows: sampleWindows(42, 68, 89, 3) },
-      { id: 'codex', name: 'Codex', found: true, tokens: 92600, windows: sampleWindows(27, 54, 142, 5) },
-      { id: 'gemini', name: 'Gemini', found: true, tokens: 61300, windows: [] },
+      { id: 'claude', name: 'Claude Code', found: true, tokens: 148200, model: 'claude-opus-5-5', windows: sampleWindows(42, 68, 89, 3) },
+      { id: 'codex', name: 'Codex', found: true, tokens: 92600, model: 'gpt-5-codex', windows: sampleWindows(27, 54, 142, 5) },
+      { id: 'gemini', name: 'Gemini', found: true, tokens: 61300, model: 'gemini-2.5-pro', windows: [] },
     ],
     rows: [
       { id: 'sample-wait', provider: 'claude', kind: 'waiting', reason: 'approval', project: t('admin-panel'), at: now - 2 * 60_000,
@@ -576,6 +711,12 @@ $('bar').addEventListener('pointerdown', startDrag);
 $('bar').addEventListener('pointermove', moveDrag);
 $('bar').addEventListener('pointerup', endDrag);
 $('bar').addEventListener('pointercancel', endDrag);
+// The strip never takes the focus, so the details close when the pointer leaves instead of on blur or Escape.
+document.documentElement.addEventListener('mouseleave', () => {
+  clearTimeout(popupTimer);
+  if (popup) popupTimer = setTimeout(dismissPopup, POPUP_LINGER_MS);
+});
+document.documentElement.addEventListener('mouseenter', () => clearTimeout(popupTimer));
 $('minimize').addEventListener('click', () => api.minimize());
 $('close').addEventListener('click', () => api.quit());
 $('providers').addEventListener('mouseenter', () => { carouselPaused = true; restartCarousel(); });

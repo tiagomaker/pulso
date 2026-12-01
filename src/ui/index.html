@@ -10,11 +10,12 @@
   <script src="ui.js" defer></script>
 </head>
 <body>
-  <div id="bar" class="bar" aria-label="Pulso on the taskbar" data-i18n-label="Pulso on the taskbar" title="Drag to move · double-click to open Pulso" data-i18n-title="Drag to move · double-click to open Pulso">
+  <div id="bar" class="bar" aria-label="Pulso on the taskbar" data-i18n-label="Pulso on the taskbar" title="Click for details · drag to move · double-click to open Pulso" data-i18n-title="Click for details · drag to move · double-click to open Pulso">
     <span class="bar-grip" aria-hidden="true"><img src="assets/pulso.png" width="18" height="18" alt=""></span>
     <div id="bar-items" class="bar-items"></div>
     <button class="icon-button bar-exit" id="bar-exit" aria-label="Open Pulso" data-i18n-label="Open Pulso" title="Open Pulso" data-i18n-title="Open Pulso"><span class="icon i-expand"></span></button>
   </div>
+  <div id="bar-panel" class="bar-panel" role="dialog" hidden></div>
   <div class="window">
     <header class="titlebar" data-tauri-drag-region>
       <div class="wordmark">
