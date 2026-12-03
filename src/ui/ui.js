@@ -151,7 +151,9 @@ function providerCard(provider) {
   const heading = element('div', 'provider-head');
   const badge = element('span', 'provider-icon');
   badge.append(icon(providerIcons[provider.id] || 'terminal'));
-  heading.append(badge, element('h3', '', provider.name));
+  const title = element('div', 'provider-title');
+  title.append(element('h3', '', provider.name), modelLabel(provider));
+  heading.append(badge, title);
 
   const total = element('div', 'provider-total');
   const amount = element('strong', 'token-number');
@@ -175,6 +177,16 @@ function providerCard(provider) {
     card.append(notice);
   }
   return card;
+}
+
+// The model under the agent's name. Private mode comes first: the app sends no model then.
+function modelLabel(provider) {
+  const model = provider.model || '';
+  const text = state.preferences.private ? t('Hidden') : model || t('Model not reported');
+  const label = element('small', 'provider-model', text);
+  label.classList.toggle('missing', !model);
+  label.title = model && !state.preferences.private ? model : t('Model');
+  return label;
 }
 
 // What to show when an agent reported no limits.
@@ -212,6 +224,7 @@ function barItem(provider) {
   const windows = new Map(provider.windows.map(window => [window.key, window]));
   const tokens = provider.found ? t('{count} tokens today', { count: compact.format(provider.tokens) }) : t('No sessions today');
   const tips = [provider.name, tokens];
+  if (provider.model && !state.preferences.private) tips.splice(1, 0, provider.model);
   if (windows.has('short') || windows.has('weekly')) {
     for (const key of ['short', 'weekly']) {
       const quota = windows.get(key);
@@ -411,7 +424,7 @@ function render() {
   const discreet = isDiscreet();
   const cards = discreet ? providers.filter(provider => carouselCards().includes(provider.id)) : providers;
   const signature = JSON.stringify([language, view, filter, Boolean(demo), Boolean(display), state.problem, state.integrationStatus.claude,
-    Math.floor(now / 60_000), discreet, cards, rows]);
+    Math.floor(now / 60_000), discreet, cards, rows, state.preferences.private]);
   const taskbar = isTaskbar();
   document.body.classList.toggle('discreet', discreet);
   document.body.classList.toggle('taskbar', taskbar);
