@@ -66,6 +66,11 @@ pub struct Session {
     pub turn: String,
     pub windows: IndexMap<String, Quota>,
     pub token_days: IndexMap<i64, f64>,
+    /// The part of `token_days` spent while the turn ran on Amazon Ergo (Codex only).
+    pub ergo_days: IndexMap<i64, f64>,
+    /// The Ergo model of the latest Ergo turn, and whether the current turn runs on Ergo.
+    pub ergo_model: String,
+    pub on_ergo: bool,
     pub usage: IndexMap<String, Usage>,
     /// `None` after a truncated read: the next total becomes a baseline.
     pub previous_tokens: Option<f64>,
@@ -208,6 +213,9 @@ impl Session {
             turn: String::new(),
             windows: IndexMap::new(),
             token_days: IndexMap::new(),
+            ergo_days: IndexMap::new(),
+            ergo_model: String::new(),
+            on_ergo: false,
             usage: IndexMap::new(),
             previous_tokens: Some(0.0),
             initial_time: 0,
@@ -340,6 +348,9 @@ impl Session {
             self.previous_tokens = Some(total);
             if delta > 0.0 {
                 *self.token_days.entry(local_day(at)).or_insert(0.0) += delta;
+                if self.on_ergo {
+                    *self.ergo_days.entry(local_day(at)).or_insert(0.0) += delta;
+                }
             }
         }
         let limits = get(payload, "rate_limits");
@@ -383,6 +394,14 @@ impl Session {
         }
         if record_type == "turn_context" {
             self.set_project(get(p, "cwd"));
+            // Subagent turns count too: their tokens are billed like any other.
+            let model = clean(get(p, "model"), 60);
+            if !model.is_empty() {
+                self.on_ergo = is_ergo(&model);
+                if self.on_ergo {
+                    self.ergo_model = model;
+                }
+            }
         }
         if record_type == "event_msg" && kind == "token_count" {
             self.take_codex_usage(p, at);
@@ -390,7 +409,8 @@ impl Session {
         if self.sidechain {
             return;
         }
-        if record_type == "turn_context" {
+        // The Codex card names the OpenAI model; Ergo turns show on the Ergo card.
+        if record_type == "turn_context" && !self.on_ergo {
             self.set_model(get(p, "model"), at);
         }
 
@@ -710,6 +730,13 @@ fn find_type<'a>(blocks: &'a [Value], kind: &str) -> Option<Option<&'a Value>> {
     Some(None)
 }
 
+/// Whether a model name is Amazon Ergo, as Bedrock (`global.amazon.ergo-1.0`), Hugging Face
+/// (`amazon/Ergo-1.0`) or a local server (`ergo-1.0`) name it.
+pub fn is_ergo(model: &str) -> bool {
+    static ERGO: OnceLock<Regex> = OnceLock::new();
+    regex(&ERGO, r"(?i)(^|[./:_-])ergo([-._:]|$)").is_match(model)
+}
+
 fn has_length(value: &Value) -> bool {
     match value {
         Value::Array(items) => !items.is_empty(),
@@ -801,6 +828,29 @@ fn questions(args: &Value) -> String {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn recognizes_ergo_model_names() {
+        for name in [
+            "global.amazon.ergo-1.0",
+            "us.amazon.ergo-1.0",
+            "amazon.ergo-1.0",
+            "amazon/Ergo-1.0",
+            "ergo",
+            "Ergo-1.0-turbo",
+        ] {
+            assert!(is_ergo(name), "{name}");
+        }
+        for name in [
+            "gpt-5-codex",
+            "ergonomic-7b",
+            "cergo-1",
+            "claude-opus-5-5",
+            "",
+        ] {
+            assert!(!is_ergo(name), "{name}");
+        }
+    }
 
     #[test]
     fn cleaning_matches_javascript() {

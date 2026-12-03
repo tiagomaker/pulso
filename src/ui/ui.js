@@ -3,7 +3,8 @@
 const $ = id => document.getElementById(id);
 const api = window.pulso;
 const agents = { claude: 'Claude Code', codex: 'Codex', gemini: 'Gemini' };
-const providerIcons = { claude: 'claude', codex: 'terminal', gemini: 'sparkle' };
+// Ergo is not an agent of its own: its card appears once a Codex session runs on Amazon Ergo.
+const providerIcons = { claude: 'claude', codex: 'terminal', gemini: 'sparkle', ergo: 'bolt' };
 const ROTATE_MS = 6000;
 // Pointer travel that turns a click on the taskbar strip into a drag.
 const DRAG_THRESHOLD = 4;
@@ -183,6 +184,11 @@ function limitsNotice(provider, setUp) {
     link.addEventListener('click', setUp);
     return link;
   }
+  if (provider.id === 'ergo') {
+    const message = element('small', 'reset-label', t('Billed per token'));
+    message.title = t('Ergo runs in Codex through Amazon Bedrock, which bills per token and has no quota windows.');
+    return message;
+  }
   const gemini = provider.id === 'gemini';
   const message = element('small', 'reset-label', t(gemini ? 'No limits reported' : 'Limits appear after use'));
   message.title = t(gemini ? 'Gemini CLI does not record quotas in its local files.'
@@ -249,7 +255,7 @@ function panelRow(label, value) {
 }
 
 // The fuller view of one agent: its model, when each limit renews and today's tokens.
-function panelContent(provider) {
+function panelContent(provider, ergo) {
   const head = element('div', 'panel-head');
   const badge = element('span', 'provider-icon');
   badge.append(icon(providerIcons[provider.id] || 'terminal'));
@@ -269,7 +275,9 @@ function panelContent(provider) {
     : [limitsNotice(provider, async () => { await setTaskbar(false); openSettings(); })];
   const tokens = panelRow(t(provider.partial ? 'Tokens today · partial' : 'Tokens today'),
     provider.found ? compact.format(provider.tokens) : '—');
-  return [head, panelRow(t('Model'), model), ...limits, tokens];
+  // The strip has no Ergo item, so Codex's details also say what ran on Ergo today.
+  const extra = provider.id === 'codex' && ergo ? [panelRow(t('Ergo today'), compact.format(ergo.tokens))] : [];
+  return [head, panelRow(t('Model'), model), ...limits, tokens, ...extra];
 }
 
 function renderPopup(providers) {
@@ -277,14 +285,15 @@ function renderPopup(providers) {
   const provider = providers.find(item => item.id === popup.id && carouselCards().includes(item.id));
   if (!provider) return closePopup();
   // The minute keeps the countdown current.
-  const signature = JSON.stringify([language, provider, state.preferences.private, state.integrationStatus.claude,
+  const ergo = providers.find(item => item.id === 'ergo');
+  const signature = JSON.stringify([language, provider, ergo?.tokens, state.preferences.private, state.integrationStatus.claude,
     Math.floor(Date.now() / 60_000)]);
   if (signature === lastPopup) return;
   lastPopup = signature;
   const panel = $('bar-panel');
   panel.className = `bar-panel ${provider.id}`;
   panel.setAttribute('aria-label', provider.name);
-  panel.replaceChildren(...panelContent(provider));
+  panel.replaceChildren(...panelContent(provider, ergo));
   panel.hidden = false;
   fitPopup();
 }

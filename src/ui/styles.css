@@ -161,6 +161,7 @@ main { padding: 14px 18px 14px; overflow-y: auto; scrollbar-width: thin; scrollb
 
 .provider-card.codex { --provider: #a1e1c9; --provider-bg: #203b36; }
 .provider-card.gemini { --provider: #8ab4f8; --provider-bg: #1f2b45; }
+.provider-card.ergo { --provider: #f3c27a; --provider-bg: #3d2f1c; }
 .provider-grid.odd > .provider-card:last-child { grid-column: 1 / -1; }
 .provider-head { display: flex; gap: 7px; align-items: center; }
 .provider-icon { display: grid; place-items: center; flex: none; width: 26px; height: 26px; border-radius: 7px; background: var(--provider-bg); color: var(--provider); }

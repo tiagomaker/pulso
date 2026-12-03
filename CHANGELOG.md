@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-03
+
+This is the first published release since 0.2.0, so it also brings everything in [0.3.0](#030---2026-12-01): Pulso in English with a **Português (Brasil)** option under **Preferences → Language**, and the details panel in taskbar mode.
+
+### Added
+
+- **Amazon Ergo:** when a Codex session runs on Amazon Ergo through Amazon Bedrock, an **Ergo** card shows that day's tokens and the model. Those tokens are no longer added to the Codex card, and Codex keeps naming the OpenAI model it last used. In taskbar mode, the Codex details panel shows **Ergo today**. No AWS credentials or network access are needed: Pulso reads the model from the Codex logs.
+
 ## [0.3.0] - 2026-12-01
 
 ### Added
@@ -38,6 +46,7 @@ First public release.
 - **Hide projects**, which hides folder names and message excerpts.
 - **Portable** packages: `Pulso.exe` (Windows 10/11), AppImage and `.deb` (Linux x64).
 
-[Unreleased]: https://github.com/tiagomaker/pulso/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/tiagomaker/pulso/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/tiagomaker/pulso/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/tiagomaker/pulso/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/tiagomaker/pulso/releases/tag/v0.2.0

@@ -105,9 +105,17 @@ pub struct Snapshot {
     pub at: i64,
 }
 
+/// The id of the Ergo card, which only appears once a Codex session has run on Amazon Ergo.
+pub const ERGO_ID: &str = "ergo";
+
 impl Snapshot {
     pub fn provider(&self, provider: Provider) -> &ProviderSummary {
         &self.providers[provider.index()]
+    }
+
+    /// The Ergo card, when a Codex session has used Amazon Ergo.
+    pub fn ergo(&self) -> Option<&ProviderSummary> {
+        self.providers.iter().find(|summary| summary.id == ERGO_ID)
     }
 }
 
@@ -832,6 +840,7 @@ impl LocalMonitor {
 
         let mut rows: Vec<Activity> = Vec::new();
         let mut providers = Vec::new();
+        let mut ergo_summary = None;
         for provider in Provider::ALL {
             let at = provider.index();
             let sessions: Vec<&Session> = self.readers[at]
@@ -906,12 +915,20 @@ impl LocalMonitor {
                 rows.push(row);
             }
             let index = self.index[at].as_ref().expect("indexed");
+            let today = |days: &IndexMap<i64, f64>| days.get(&day).copied().unwrap_or(0.0);
+            // Ergo turns run inside Codex but are billed by Amazon Bedrock, so they get their own card.
+            let ergo_tokens: f64 = sessions
+                .iter()
+                .map(|session| today(&session.ergo_days))
+                .sum();
             let tokens = match provider {
                 Provider::Claude => unique_usage(sessions.iter().copied(), day),
-                Provider::Codex | Provider::Gemini => sessions
+                Provider::Codex | Provider::Gemini => (sessions
                     .iter()
-                    .map(|session| session.token_days.get(&day).copied().unwrap_or(0.0))
-                    .sum(),
+                    .map(|session| today(&session.token_days))
+                    .sum::<f64>()
+                    - ergo_tokens)
+                    .max(0.0),
             };
             let partial = index.partial
                 || sessions.iter().any(|session| {
@@ -941,7 +958,34 @@ impl LocalMonitor {
                     .max_by_key(|session| session.model_at)
                     .map_or_else(String::new, |session| session.model.clone()),
             });
+            if provider == Provider::Codex {
+                let ergo: Vec<&Session> = sessions
+                    .iter()
+                    .copied()
+                    .filter(|session| !session.ergo_model.is_empty())
+                    .collect();
+                if !ergo.is_empty() {
+                    ergo_summary = Some(ProviderSummary {
+                        id: ERGO_ID,
+                        name: "Ergo",
+                        tokens: ergo_tokens,
+                        partial,
+                        found: true,
+                        windows: Vec::new(),
+                        last_activity: ergo
+                            .iter()
+                            .map(|session| session.modified)
+                            .fold(0, i64::max),
+                        model: ergo
+                            .iter()
+                            .max_by_key(|session| session.modified)
+                            .map_or_else(String::new, |session| session.ergo_model.clone()),
+                    });
+                }
+            }
         }
+        // After the three agents, so `Snapshot::provider` keeps indexing them by `Provider::index`.
+        providers.extend(ergo_summary);
 
         let sources = self
             .known
