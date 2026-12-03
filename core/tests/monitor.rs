@@ -293,3 +293,65 @@ fn codex_model_follows_the_latest_turn_context() {
     let snapshot = f.monitor.collect(now + 2_500, false);
     assert_eq!(snapshot.provider(Provider::Codex).model, "gpt-example-2");
 }
+
+#[test]
+fn ergo_turns_inside_codex_get_their_own_card() {
+    let mut f = fixture();
+    let now = now();
+    let context = |at: i64, model: &str| {
+        codex(
+            at,
+            "turn_context",
+            json!({ "cwd": "/home/example/project", "model": model }),
+        )
+    };
+    write_at(
+        &f.codex_log,
+        lines(&[
+            codex(now - 60_000, "session_meta", json!({ "id": "codex-id" })),
+            total(now - 59_000, 0),
+            context(now - 50_000, "gpt-example-1"),
+            total(now - 40_000, 300),
+        ]),
+        now,
+    );
+    let snapshot = f.monitor.collect(now, false);
+    assert!(
+        snapshot.ergo().is_none(),
+        "no Ergo card before an Ergo turn"
+    );
+    assert_eq!(snapshot.providers.len(), 3);
+    assert_eq!(snapshot.provider(Provider::Codex).tokens, 300.0);
+
+    append_at(
+        &f.codex_log,
+        lines(&[
+            context(now + 1_000, "global.amazon.ergo-1.0"),
+            total(now + 1_500, 1_000),
+        ]),
+        now + 2_500,
+    );
+    let snapshot = f.monitor.collect(now + 2_500, false);
+    let codex = snapshot.provider(Provider::Codex);
+    assert_eq!(codex.tokens, 300.0);
+    assert_eq!(codex.model, "gpt-example-1");
+    let ergo = snapshot.ergo().expect("Ergo card");
+    assert_eq!(snapshot.providers.len(), 4);
+    assert_eq!((ergo.id, ergo.name), ("ergo", "Ergo"));
+    assert_eq!(ergo.tokens, 700.0);
+    assert_eq!(ergo.model, "global.amazon.ergo-1.0");
+    assert!(ergo.windows.is_empty());
+
+    // Switching back to a GPT model goes back to counting for Codex.
+    append_at(
+        &f.codex_log,
+        lines(&[
+            context(now + 3_000, "gpt-example-1"),
+            total(now + 3_500, 1_100),
+        ]),
+        now + 5_000,
+    );
+    let snapshot = f.monitor.collect(now + 5_000, false);
+    assert_eq!(snapshot.provider(Provider::Codex).tokens, 400.0);
+    assert_eq!(snapshot.ergo().expect("Ergo card").tokens, 700.0);
+}

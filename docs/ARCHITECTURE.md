@@ -185,6 +185,7 @@ The result is a `Snapshot` with `providers` (cards), `rows` (activity) and `sour
 | Claude: unanswered `ExitPlanMode` | **Waiting for approval** of the plan (reason `approval`) |
 | Codex: unanswered `request_user_input` | **Waiting for you** (reason `input`) |
 | Codex: `event_msg` → `token_count` | Token sum and limits (`rate_limits.primary` = short window, `secondary` = weekly) |
+| Codex: `turn_context` with an Ergo `model` | The turn's tokens also go to `ergo_days`, which feeds the Ergo card (`readers::is_ergo`) |
 | Gemini: `session-*.json` file | Messages and `tokens.total` of each response |
 
 Text is cleaned before it reaches the screen: internal markup is removed, whitespace is normalized and the length is limited. Each session keeps at most the last **16** history entries.

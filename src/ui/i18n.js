@@ -87,6 +87,10 @@
       'Set up limits': 'Configurar limites',
       'No limits reported': 'Sem limites informados',
       'Gemini CLI does not record quotas in its local files.': 'O Gemini CLI não registra cotas nos arquivos locais.',
+      'Billed per token': 'Cobrado por token',
+      'Ergo runs in Codex through Amazon Bedrock, which bills per token and has no quota windows.':
+        'O Ergo roda no Codex pelo Amazon Bedrock, que cobra por token e não tem janelas de cota.',
+      'Ergo today': 'Ergo hoje',
       'Limits appear after use': 'Limites aguardam uso',
       'Quotas appear after a reply in a session on a plan that provides limits.': 'As cotas aparecem após uma resposta em uma sessão com um plano que fornece limites.',
       '{count} tokens today': '{count} tokens hoje',

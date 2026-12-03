@@ -21,7 +21,7 @@ It shows how much you have used today, how much of your quota is left and which 
 ---
 
 <p align="center">
-  <img src="docs/screenshots/overview.png" width="300" alt="Main panel with Claude Code, Codex and Gemini usage and recent activity">
+  <img src="docs/screenshots/overview.png" width="300" alt="Main panel with Claude Code, Codex, Gemini and Ergo usage and recent activity">
   &nbsp;
   <img src="docs/screenshots/activity.png" width="300" alt="Timeline with sessions that are waiting, completed and in error">
 </p>
@@ -36,6 +36,7 @@ It shows how much you have used today, how much of your quota is left and which 
 - [Using Pulso](#using-pulso)
 - [How Pulso finds your data](#how-pulso-finds-your-data)
 - [Optional integrations](#optional-integrations)
+- [Amazon Ergo in Codex](#amazon-ergo-in-codex)
 - [How the numbers are calculated](#how-the-numbers-are-calculated)
 - [Privacy](#privacy)
 - [Frequently asked questions](#frequently-asked-questions)
@@ -49,6 +50,7 @@ It shows how much you have used today, how much of your quota is left and which 
 | --- | --- |
 | **Today's usage** | Total tokens each agent has recorded since local midnight. |
 | **Quotas** | Usage of the Claude Code and Codex 5-hour and 7-day windows, with the reset time. |
+| **Amazon Ergo** | When Codex runs on [Amazon Ergo](#amazon-ergo-in-codex) through Bedrock, those tokens get their own card instead of being added to Codex. |
 | **Activity** | Sessions that are working, waiting for approval or a reply, completed or in error, with an excerpt of the last message. |
 | **Alerts** | System notification when a session asks for approval, finishes or hits an error. |
 | **WSL** | On Windows, adds the sessions from running WSL distros to those from Windows itself. |
@@ -231,12 +233,24 @@ Review the hook with `/hooks` in the terminal or under **Settings → Hooks** in
 > [!NOTE]
 > Gemini CLI does not record quotas locally, so its card shows "No limits reported".
 
+## Amazon Ergo in Codex
+
+[Amazon Ergo](https://aws.amazon.com/bedrock/) is a model, not an agent: you use it inside an agent. Pulso recognizes it when it runs in **Codex**, which talks to Amazon Bedrock's OpenAI-compatible endpoint directly. There is nothing to turn on in Pulso: once a Codex turn uses a model named like `global.amazon.ergo-1.0`, `amazon/Ergo-1.0` or `ergo-1.0`, an **Ergo** card appears with that day's tokens and the model.
+
+- The Ergo tokens are **not** added to the Codex card, whose total stays what your ChatGPT plan spent.
+- The Codex quotas keep coming from the ChatGPT turns. Bedrock bills Ergo per token and has no 5-hour or 7-day windows, so the Ergo card shows "Billed per token".
+- In taskbar mode, the Codex details panel shows **Ergo today**.
+- Pulso still reads only local files. It does not query AWS or need AWS credentials.
+
+Ergo used through Claude Code (with a LiteLLM proxy) or Kiro is not recognized yet.
+
 ## How the numbers are calculated
 
 - **Tokens today**: the sum of the records Pulso can read since local midnight, across every place found (Windows, WSL distros and extra folders).
 - **Claude Code**: `input_tokens + output_tokens + cache_creation_input_tokens + cache_read_input_tokens` of each reply. The same message is never counted twice. Cache tokens are included, so the total is usually much larger than the text exchanged.
 - **Codex**: the difference in `total_token_usage.total_tokens` between one event and the previous one.
 - **Gemini CLI**: the `tokens.total` field of each reply.
+- **Ergo**: the part of the Codex difference spent in turns whose model is Amazon Ergo (the `model` of the turn's `turn_context`, such as `global.amazon.ergo-1.0`). Those tokens leave the Codex card and go to the Ergo card.
 - **Partial history**: if any of the day's files cannot be read in full, the card warns that the total is partial.
 - **Quotas**: show the last value reported and the reset time. When the window expires with no new data, the card waits for the next update.
 - **Sessions**: those from the last 7 days appear. A session with nothing new for 90 minutes no longer counts as active.
@@ -338,4 +352,4 @@ Before opening a pull request, read the [contributing guide](CONTRIBUTING.md).
 
 The [Inter](https://rsms.me/inter/) font, embedded in the interface, is distributed under the SIL Open Font License 1.1 ([`src/ui/assets/Inter-OFL.txt`](src/ui/assets/Inter-OFL.txt)).
 
-Claude and Claude Code are trademarks of Anthropic. Codex is a trademark of OpenAI. Gemini is a trademark of Google. Pulso is an independent project, not affiliated with these companies.
+Claude and Claude Code are trademarks of Anthropic. Codex is a trademark of OpenAI. Gemini is a trademark of Google. Amazon Ergo and Amazon Bedrock are trademarks of Amazon.com, Inc. Pulso is an independent project, not affiliated with these companies.
