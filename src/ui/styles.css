@@ -167,6 +167,9 @@ main { padding: 14px 18px 14px; overflow-y: auto; scrollbar-width: thin; scrollb
 .provider-icon { display: grid; place-items: center; flex: none; width: 26px; height: 26px; border-radius: 7px; background: var(--provider-bg); color: var(--provider); }
 .provider-icon .icon { width: 17px; height: 17px; }
 .provider-head h3 { font-size: 12px; font-weight: 675; letter-spacing: -.18px; line-height: 16px; }
+.provider-title { display: flex; flex-direction: column; min-width: 0; }
+.provider-model { color: var(--muted); font-size: 10px; line-height: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.provider-model.missing { opacity: .7; }
 .provider-total { padding: 9px 0 7px; }
 .token-number { display: block; font-size: 23px; font-weight: 670; letter-spacing: -.8px; white-space: nowrap; line-height: 27px; font-variant-numeric: tabular-nums; }
 .token-number small { font-size: 13px; color: var(--muted); font-weight: 570; letter-spacing: -.18px; }

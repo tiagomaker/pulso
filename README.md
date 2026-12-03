@@ -48,7 +48,7 @@ It shows how much you have used today, how much of your quota is left and which 
 
 | Feature | Description |
 | --- | --- |
-| **Today's usage** | Total tokens each agent has recorded since local midnight. |
+| **Today's usage** | Total tokens each agent has recorded since local midnight, and the model it is using. |
 | **Quotas** | Usage of the Claude Code and Codex 5-hour and 7-day windows, with the reset time. |
 | **Amazon Ergo** | When Codex runs on [Amazon Ergo](#amazon-ergo-in-codex) through Bedrock, those tokens get their own card instead of being added to Codex. |
 | **Activity** | Sessions that are working, waiting for approval or a reply, completed or in error, with an excerpt of the last message. |

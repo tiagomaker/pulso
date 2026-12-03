@@ -91,6 +91,7 @@
       'Ergo runs in Codex through Amazon Bedrock, which bills per token and has no quota windows.':
         'O Ergo roda no Codex pelo Amazon Bedrock, que cobra por token e não tem janelas de cota.',
       'Ergo today': 'Ergo hoje',
+      'Model not reported': 'Modelo não informado',
       'Limits appear after use': 'Limites aguardam uso',
       'Quotas appear after a reply in a session on a plan that provides limits.': 'As cotas aparecem após uma resposta em uma sessão com um plano que fornece limites.',
       '{count} tokens today': '{count} tokens hoje',

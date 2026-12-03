@@ -6,6 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-03
+
+### Added
+
+- The **model** each agent is using now shows under its name on the cards, in the full window and in discreet mode. In taskbar mode it was already in the details panel, and now it is also in the tooltip. With **Hide projects** on, the cards say **Hidden**.
+
 ## [0.4.0] - 2026-12-03
 
 This is the first published release since 0.2.0, so it also brings everything in [0.3.0](#030---2026-12-01): Pulso in English with a **Português (Brasil)** option under **Preferences → Language**, and the details panel in taskbar mode.
@@ -46,7 +52,8 @@ First public release.
 - **Hide projects**, which hides folder names and message excerpts.
 - **Portable** packages: `Pulso.exe` (Windows 10/11), AppImage and `.deb` (Linux x64).
 
-[Unreleased]: https://github.com/tiagomaker/pulso/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/tiagomaker/pulso/compare/v0.4.1...HEAD
+[0.4.1]: https://github.com/tiagomaker/pulso/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/tiagomaker/pulso/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/tiagomaker/pulso/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/tiagomaker/pulso/releases/tag/v0.2.0
