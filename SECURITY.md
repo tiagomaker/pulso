@@ -6,8 +6,8 @@ Only the latest version receives security fixes.
 
 | Version | Supported |
 | --- | --- |
-| 0.3.x | ✅ |
-| < 0.3 | ❌ |
+| 0.4.x | ✅ |
+| < 0.4 | ❌ |
 
 ## How to report a vulnerability
 

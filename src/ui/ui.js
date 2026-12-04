@@ -44,6 +44,7 @@ let lastPopup = '';
 let setupScan = null;
 let setupBusy = false;
 let setupOffered = false;
+let lastSetup = '';
 
 function element(tag, className, content) {
   const node = document.createElement(tag);
@@ -99,6 +100,7 @@ function relativeTime(at) {
 function quotaLabel(key, value) {
   if (key === 'spend') return t('Spend');
   const minutes = value?.minutes ?? (key === 'short' ? 300 : 10080);
+  if (minutes === 1440) return t('1 day');
   if (minutes >= 1440 && minutes % 1440 === 0) return t('{count} days', { count: minutes / 1440 });
   if (minutes >= 60 && minutes % 60 === 0) return `${minutes / 60} h`;
   return `${minutes} min`;
@@ -482,8 +484,9 @@ function wslLabels() {
 }
 
 function monitoringText() {
-  const labels = wslLabels();
-  return labels.length ? t('Monitoring {places}', { places: ['Windows', ...labels].join(' + ') }) : t('Monitoring local sessions');
+  const sources = state.snapshot?.sources || [];
+  if (!sources.some(source => source.id !== 'local')) return t('Monitoring local sessions');
+  return t('Monitoring {places}', { places: sources.map(source => placeLabel(source.label)).join(' + ') });
 }
 
 // The app names its own computer in English; distro and folder names stay as they are.
@@ -551,7 +554,8 @@ function renderCarousel() {
     dot.addEventListener('click', () => { showSlide(index); restartCarousel(); });
     return dot;
   }) : []));
-  restartCarousel();
+  // A redraw keeps the running timer, or the card would never change while the numbers do.
+  if (!carouselTimer || !carouselRuns()) restartCarousel();
 }
 
 function showSlide(index) {
@@ -562,12 +566,15 @@ function showSlide(index) {
   Array.from($('carousel-dots').children).forEach((dot, position) => dot.setAttribute('aria-pressed', String(position === slide)));
 }
 
+function carouselRuns() {
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  return isDiscreet() && !reduced && !carouselPaused && $('providers').children.length > 1;
+}
+
 function restartCarousel() {
   clearInterval(carouselTimer);
   carouselTimer = null;
-  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (!isDiscreet() || reduced || carouselPaused || $('providers').children.length < 2) return;
-  carouselTimer = setInterval(() => showSlide(slide + 1), ROTATE_MS);
+  if (carouselRuns()) carouselTimer = setInterval(() => showSlide(slide + 1), ROTATE_MS);
 }
 
 async function setDiscreet(on) {
@@ -862,6 +869,11 @@ function searchAgain() {
 }
 
 function renderSetup() {
+  // Redrawn only on change, so a periodic update does not take the focus from a button in the lists.
+  const signature = JSON.stringify([language, setupScan, setupBusy, integrationBusy, state.integrationStatus.supported,
+    state.integrationStatus.claude]);
+  if (signature === lastSetup) return;
+  lastSetup = signature;
   const searching = !setupScan;
   $('setup-searching').hidden = !searching;
   $('setup-results').hidden = searching;

@@ -127,7 +127,7 @@ All of them run without opening a window and with a time limit. None of them acc
 
 ## What appears on screen and in notifications
 
-- **Window:** the project name (the folder) and an excerpt of the last message of each session, and in the taskbar panel the name of the model each agent last used. With **Hide projects** on, these texts are erased before they reach the window.
+- **Window:** the project name (the folder) and an excerpt of the last message of each session, and the name of the model each agent last used. With **Hide projects** on, these texts are erased before they reach the window.
 - **System notifications:** only the state ("Session waiting", "Response complete" or "The session hit an error") and the agent's name. **Never** the conversation content or the project name.
 - **Tray tooltip:** only the number of sessions waiting.
 
