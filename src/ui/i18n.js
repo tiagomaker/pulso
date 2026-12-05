@@ -71,6 +71,7 @@
 
       // Quotas and usage cards
       'Spend': 'Gastos',
+      '1 day': '1 dia',
       '{count} days': '{count} dias',
       'Limit used ({title})': '{title} de limite consumido',
       'Waiting for data': 'Aguardando dados',

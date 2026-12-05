@@ -6,6 +6,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Fixed
+
+- **Discreet mode:** the card now changes every 6 seconds even while an agent is working. Each update of the numbers used to restart the count, so the carousel stayed on the same card until the agents went quiet.
+- The footer no longer says **Monitoring Windows + …** on Linux when a folder was added by hand. It now names the places the sessions were actually read from, such as **Monitoring This computer + backup**. On Windows with sessions only inside WSL, that makes it **Monitoring Ubuntu** where it used to say **Monitoring Windows + Ubuntu**.
+- A limit that renews every 24 hours is now labelled **1 day** instead of **1 days**.
+- **Setup assistant:** the lists are no longer redrawn every few seconds, which took the keyboard focus away from the **Remove** and **Start and search** buttons.
+
 ## [0.4.1] - 2026-12-03
 
 ### Added
