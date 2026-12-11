@@ -13,9 +13,7 @@ if ! command -v llvm-rc >/dev/null; then
   done
 fi
 
-if [ ! -f .build/linux-x64/pulso-bridge ] || [ ! -f .build/win32-x64/pulso-bridge.exe ]; then
-  node scripts/build-bridge.cjs linux-x64 win32-x64
-fi
+node scripts/build-bridge.cjs linux-x64 win32-x64
 
 TARGET=x86_64-pc-windows-msvc
 # RUSTFLAGS overrides the rustflags in .cargo/config.toml. cargo-xwin's lld-link needs ucrt.lib

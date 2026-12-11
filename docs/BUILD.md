@@ -133,7 +133,7 @@ npm run dist:win
 
 The `scripts/build-windows.sh` script does three things:
 
-1. compiles the bridges, if they don't exist yet;
+1. compiles both bridges again, so the executable never embeds one left over from an older build;
 2. runs `cargo xwin build --release --target x86_64-pc-windows-msvc -p pulso --features custom-protocol`, adding the `ucrt.lib` that `lld-link` requires;
 3. copies the result to `dist/Pulso.exe`.
 

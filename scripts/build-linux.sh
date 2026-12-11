@@ -11,9 +11,7 @@ if [ -f .build/linux-deps/env.sh ]; then . .build/linux-deps/env.sh; fi
 export PATH="$HOME/.cargo/bin:$ROOT/.build/toolchain/go/bin:$PATH"
 
 # Both bridges are embedded in the binary (include_bytes!).
-if [ ! -f .build/linux-x64/pulso-bridge ] || [ ! -f .build/win32-x64/pulso-bridge.exe ]; then
-  node scripts/build-bridge.cjs linux-x64 win32-x64
-fi
+node scripts/build-bridge.cjs linux-x64 win32-x64
 
 # 1. Binary + .deb
 cargo tauri build --bundles deb
