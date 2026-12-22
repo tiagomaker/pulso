@@ -80,7 +80,7 @@ pulso/
 │   └── tests/              # integration tests with temporary folders
 ├── src-tauri/
 │   ├── src/main.rs         # commands, refresh loop, tray, bar, notifications
-│   ├── src/autostart.rs    # Run registry key (Windows) and .desktop file (Linux)
+│   ├── src/autostart.rs    # Run registry key (Windows), LaunchAgent (macOS) and .desktop file (Linux)
 │   ├── src/language.rs     # texts the system draws, in each language
 │   ├── tauri.conf.json     # window, CSP, packaging
 │   ├── capabilities/       # minimal window permissions
@@ -223,7 +223,7 @@ The integrations stay **off** until you click "Enable" in Preferences. They exis
 
 ### The bridge (`bridge/`)
 
-A Go executable with no dependencies, compiled with `CGO_ENABLED=0 go build -trimpath -ldflags="-s -w"`. The Linux and Windows copies are embedded in Pulso. When you enable an integration, the right copy is written to `<agent folder>/pulso/pulso-bridge` (or `.exe`) with `0700` permissions. On WSL, the permission is applied with `wsl.exe -d <distro> --exec chmod 700`.
+A Go executable with no dependencies, compiled with `CGO_ENABLED=0 go build -trimpath -ldflags="-s -w"`. The Linux and Windows copies are embedded in Pulso; the macOS app carries only its own. When you enable an integration, the right copy is written to `<agent folder>/pulso/pulso-bridge` (or `.exe`) with `0700` permissions. On WSL, the permission is applied with `wsl.exe -d <distro> --exec chmod 700`.
 
 | Verb | Who calls it | What it does |
 | --- | --- | --- |
@@ -313,6 +313,7 @@ The scan also reports which WSL distros are not running, so that the setup assis
 
 - **Windows:** a `Pulso` value in `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` with `"<exe path>" --autostart`. It does not require administrator rights.
 - **Linux:** `$XDG_CONFIG_HOME/autostart/pulso.desktop` (or `~/.config/autostart/`). When Pulso runs as an AppImage, the path written is that of the AppImage (`$APPIMAGE`), not that of the temporary mount folder. The path is escaped according to the *desktop entries* specification.
+- **macOS:** `~/Library/LaunchAgents/io.pulsodesktop.app.plist`, with `RunAtLoad`. It is refused while Pulso runs from the disk image or from the temporary copy macOS makes of downloaded apps, because that path does not exist at the next login.
 - **When starting with `--autostart`:** Pulso opens straight to the tray, without showing the window, when the tray is available and taskbar mode is off.
 
 ## The interface
@@ -341,7 +342,7 @@ Pulso offers English, the default, and Brazilian Portuguese (`pt-BR`). The choic
 
 | File | Contents |
 | --- | --- |
-| `<app config>/settings.json` | Preferences, written with `0600` permissions. On Windows it is in `%APPDATA%\io.pulsodesktop.app\` and on Linux in `~/.config/io.pulsodesktop.app/`. |
+| `<app config>/settings.json` | Preferences, written with `0600` permissions. On Windows it is in `%APPDATA%\io.pulsodesktop.app\`, on Linux in `~/.config/io.pulsodesktop.app/` and on macOS in `~/Library/Application Support/io.pulsodesktop.app/`. |
 | `<app local data>/bridges/` | The copies of the bridge extracted from the executable, used when enabling an integration. |
 
 Keys in `settings.json`:
@@ -374,7 +375,7 @@ The full list of what is read and written, and how to delete everything, is in [
 
 ## Known limitations
 
-- **macOS:** the code compiles, but it is not tested or distributed.
+- **macOS:** the `.dmg` is not notarized, so the first launch has to be allowed in System Settings. The taskbar strip floats above the Dock, and the full-screen check that hides it exists only on Windows.
 - **Gemini limits:** Gemini CLI does not report usage limits, so its card shows only tokens.
 - **Claude limits:** they depend on the optional integration. Without it, the card shows only tokens.
 - **History formats:** the formats are internal to each agent and can change without notice. When a format changes, open an issue with an **anonymized** excerpt of the file.

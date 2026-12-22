@@ -2652,7 +2652,7 @@ dependencies = [
 
 [[package]]
 name = "pulso"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "pulso-core",
  "serde",
@@ -2666,7 +2666,7 @@ dependencies = [
 
 [[package]]
 name = "pulso-core"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "base64 0.23.1",
  "chrono",

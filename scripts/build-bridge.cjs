@@ -8,7 +8,7 @@ if (targets.length === 0) targets.push(`${process.platform}-${process.arch}`);
 
 for (const target of targets) {
   const [platform, arch] = target.split('-');
-  const goos = { linux: 'linux', win32: 'windows' }[platform];
+  const goos = { linux: 'linux', win32: 'windows', darwin: 'darwin' }[platform];
   const goarch = { x64: 'amd64', arm64: 'arm64' }[arch];
   if (!goos || !goarch) throw new Error(`Invalid platform (${target}).`);
 

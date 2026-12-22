@@ -58,8 +58,8 @@ The full list is in [ARCHITECTURE.md](ARCHITECTURE.md#the-setup-assistant-scan).
 
 | Where | What |
 | --- | --- |
-| **Windows:** `%APPDATA%\io.pulsodesktop.app\settings.json`<br>**Linux:** `~/.config/io.pulsodesktop.app/settings.json` | Your preferences (permission `0600`). The keys are listed in [ARCHITECTURE.md](ARCHITECTURE.md#preferences-and-pulsos-own-files). The folders you added are stored here. |
-| **Windows:** `%LOCALAPPDATA%\io.pulsodesktop.app\bridges\`<br>**Linux:** `~/.local/share/io.pulsodesktop.app/bridges/` | The copies of the bridge, extracted from the executable so the integrations can install them. |
+| **Windows:** `%APPDATA%\io.pulsodesktop.app\settings.json`<br>**Linux:** `~/.config/io.pulsodesktop.app/settings.json`<br>**macOS:** `~/Library/Application Support/io.pulsodesktop.app/settings.json` | Your preferences (permission `0600`). The keys are listed in [ARCHITECTURE.md](ARCHITECTURE.md#preferences-and-pulsos-own-files). The folders you added are stored here. |
+| **Windows:** `%LOCALAPPDATA%\io.pulsodesktop.app\bridges\`<br>**Linux:** `~/.local/share/io.pulsodesktop.app/bridges/`<br>**macOS:** `~/Library/Application Support/io.pulsodesktop.app/bridges/` | The copies of the bridge, extracted from the executable so the integrations can install them. |
 | **Windows:** `%LOCALAPPDATA%\io.pulsodesktop.app\EBWebView\` | WebView2 cache, created by Windows itself to draw the window. |
 | **Windows:** `HKCU\Software\Classes\AppUserModelId\io.pulsodesktop.app` | Name and icon Windows uses in notifications. Does not need administrator rights. |
 
@@ -69,6 +69,7 @@ The full list is in [ARCHITECTURE.md](ARCHITECTURE.md#the-setup-assistant-scan).
 | --- | --- |
 | Windows | `Pulso` value in `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, with `"<path to Pulso.exe>" --autostart` |
 | Linux | `~/.config/autostart/pulso.desktop` (or `$XDG_CONFIG_HOME/autostart/`) |
+| macOS | `~/Library/LaunchAgents/io.pulsodesktop.app.plist` |
 
 Turning the option off deletes the value or the file.
 
@@ -160,6 +161,15 @@ reg delete "HKCU\Software\Microsoft\Windows\CurrentVersion\Run" /v Pulso /f
 rm -rf ~/.config/io.pulsodesktop.app ~/.local/share/io.pulsodesktop.app
 rm -rf ~/.claude/pulso ~/.codex/pulso
 rm -f ~/.config/autostart/pulso.desktop
+```
+
+**macOS:**
+
+```bash
+rm -rf ~/Library/"Application Support"/io.pulsodesktop.app
+rm -rf ~/Library/{Caches,WebKit}/io.pulsodesktop.app
+rm -rf ~/.claude/pulso ~/.codex/pulso
+rm -f ~/Library/LaunchAgents/io.pulsodesktop.app.plist
 ```
 
 > [!WARNING]

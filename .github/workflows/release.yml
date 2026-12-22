@@ -163,10 +163,87 @@ jobs:
           path: out/Pulso.exe
           if-no-files-found: error
 
+  macos:
+    name: macOS (.dmg)
+    needs: version
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: bridge/go.mod
+          cache-dependency-path: bridge/go.mod
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Tauri CLI
+        run: cargo install tauri-cli --version "^2" --locked
+
+      - name: Package
+        run: bash scripts/build-macos.sh
+
+      - name: Collect the file
+        run: |
+          set -euo pipefail
+          v="${{ needs.version.outputs.version }}"
+          mkdir -p out
+          cp "target/universal-apple-darwin/release/bundle/dmg/Pulso_${v}_universal.dmg" out/
+          ls -l out
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: macos
+          path: out/*
+          if-no-files-found: error
+
+  # Installs the .dmg like a user would and makes sure Pulso starts on both architectures.
+  macos-launch:
+    name: Launch test (${{ matrix.runner }})
+    needs: macos
+    strategy:
+      matrix:
+        runner: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: macos
+          path: dist
+
+      - name: Launch test
+        run: |
+          set -euo pipefail
+          hdiutil attach dist/Pulso_*.dmg -nobrowse -mountpoint /tmp/pulso-dmg
+          cp -R /tmp/pulso-dmg/Pulso.app /Applications/
+          hdiutil detach /tmp/pulso-dmg
+          codesign --verify --deep --strict --verbose=2 /Applications/Pulso.app
+          lipo -info /Applications/Pulso.app/Contents/MacOS/pulso
+          open /Applications/Pulso.app
+          sleep 10
+          pgrep -x pulso || { echo "::error::Pulso closed by itself on launch."; exit 1; }
+          bridge="$HOME/Library/Application Support/io.pulsodesktop.app/bridges/pulso-bridge"
+          file "$bridge" | tee /dev/stderr | grep -q "$(uname -m)"
+          screencapture -x screen.png || true
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: screen-${{ matrix.runner }}
+          path: screen.png
+          if-no-files-found: ignore
+
   release:
     name: Draft release
     if: github.ref_type == 'tag'
-    needs: [version, linux, windows]
+    needs: [version, linux, windows, macos, macos-launch]
     runs-on: ubuntu-24.04
     permissions:
       contents: write # create the release
@@ -185,13 +262,14 @@ jobs:
       - name: SHA-256 checksums
         working-directory: dist
         run: |
-          sha256sum Pulso.exe Pulso_*.AppImage Pulso_*.deb > SHA256SUMS.txt
+          sha256sum Pulso.exe Pulso_*.dmg Pulso_*.AppImage Pulso_*.deb > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
       - uses: actions/attest-build-provenance@v4
         with:
           subject-path: |
             dist/Pulso.exe
+            dist/Pulso_*.dmg
             dist/Pulso_*.AppImage
             dist/Pulso_*.deb
 
@@ -214,6 +292,7 @@ jobs:
           | System | File |
           | --- | --- |
           | Windows 10/11 x64 | \`Pulso.exe\` |
+          | macOS 11 or later (Apple silicon and Intel) | \`Pulso_${v}_universal.dmg\` |
           | Linux x64, any distro | \`Pulso_${v}_amd64.AppImage\` |
           | Debian and Ubuntu | \`Pulso_${v}_amd64.deb\` |
 
@@ -223,7 +302,7 @@ jobs:
 
           GitHub Actions built these files from commit ${GITHUB_SHA::7}, in [run ${GITHUB_RUN_ID}](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}).
 
-          - **SHA-256 checksum:** compare with \`SHA256SUMS.txt\`. On Linux: \`sha256sum -c SHA256SUMS.txt --ignore-missing\`. On Windows: \`Get-FileHash .\\Pulso.exe -Algorithm SHA256\`.
+          - **SHA-256 checksum:** compare with \`SHA256SUMS.txt\`. On Linux: \`sha256sum -c SHA256SUMS.txt --ignore-missing\`. On macOS: \`shasum -a 256 Pulso_*.dmg\`. On Windows: \`Get-FileHash .\\Pulso.exe -Algorithm SHA256\`.
           - **Provenance:** with the [GitHub CLI](https://cli.github.com), \`gh attestation verify <file> -R ${GITHUB_REPOSITORY}\` confirms that the file came from this repository and this workflow.
           EOF
           } > notes.md
@@ -236,7 +315,7 @@ jobs:
         run: |
           set -euo pipefail
           v="${{ needs.version.outputs.version }}"
-          files=(dist/Pulso.exe dist/Pulso_*.AppImage dist/Pulso_*.deb dist/SHA256SUMS.txt)
+          files=(dist/Pulso.exe dist/Pulso_*.dmg dist/Pulso_*.AppImage dist/Pulso_*.deb dist/SHA256SUMS.txt)
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             # Repeated run: replaces the files without touching the release's state.
             gh release upload "$GITHUB_REF_NAME" "${files[@]}" --clobber

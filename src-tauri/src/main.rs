@@ -63,9 +63,14 @@ const TRAY: &[u8] = include_bytes!("../../src/ui/assets/tray.png");
 const TRAY_WAIT: &[u8] = include_bytes!("../../src/ui/assets/tray-wait.png");
 
 // The hooks run the bridge from the agent's own folder, so the app carries the builds it can install.
+#[cfg(not(target_os = "macos"))]
 const LINUX_BRIDGE: &[u8] = include_bytes!("../../.build/linux-x64/pulso-bridge");
 #[cfg(windows)]
 const WINDOWS_BRIDGE: &[u8] = include_bytes!("../../.build/win32-x64/pulso-bridge.exe");
+#[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+const MACOS_BRIDGE: &[u8] = include_bytes!("../../.build/darwin-arm64/pulso-bridge");
+#[cfg(all(target_os = "macos", target_arch = "x86_64"))]
+const MACOS_BRIDGE: &[u8] = include_bytes!("../../.build/darwin-x64/pulso-bridge");
 
 struct Shared {
     snapshot: Option<Snapshot>,
@@ -171,6 +176,11 @@ fn minimize_window(app: &AppHandle) {
     let Some(window) = main_window(app) else {
         return;
     };
+    if cfg!(target_os = "macos") {
+        // A borderless window does not go to the Dock; the menu bar and the Dock icon bring it back.
+        let _ = window.hide();
+        return;
+    }
     let _ = window.minimize();
     if cfg!(target_os = "linux") {
         // Some compositors ignore minimize for undecorated windows; hide it then.
@@ -701,10 +711,14 @@ fn install(file: &Path, bytes: &[u8]) -> bool {
 
 fn bridges(folder: &Path) -> HashMap<String, PathBuf> {
     let _ = std::fs::create_dir_all(folder);
-    #[allow(unused_mut)]
-    let mut embedded: Vec<(&str, &[u8])> = vec![("linux", LINUX_BRIDGE)];
-    #[cfg(windows)]
-    embedded.push(("win32", WINDOWS_BRIDGE));
+    let embedded: Vec<(&str, &[u8])> = vec![
+        #[cfg(not(target_os = "macos"))]
+        ("linux", LINUX_BRIDGE),
+        #[cfg(windows)]
+        ("win32", WINDOWS_BRIDGE),
+        #[cfg(target_os = "macos")]
+        ("darwin", MACOS_BRIDGE),
+    ];
     embedded
         .into_iter()
         .filter_map(|(platform, bytes)| {
@@ -877,7 +891,11 @@ fn bar_geometry(
     let top = area.position.y - my;
     let limit = (120.0 * scale) as i32;
     // A taskbar that hides itself or sits on a side leaves a floating strip at the bottom.
-    let (y, height, below) = if bottom > 0 && bottom <= limit {
+    let (y, height, below) = if cfg!(target_os = "macos") {
+        // The Dock and the menu bar stay usable: the strip floats just above the Dock.
+        let height = (BAR_FLOAT * scale).round() as i32;
+        (my + mh - bottom - height, height, false)
+    } else if bottom > 0 && bottom <= limit {
         (my + mh - bottom, bottom, false)
     } else if top > 0 && top <= limit {
         (my, top, true)
@@ -890,7 +908,9 @@ fn bar_geometry(
     // By default it sits left of the clock and the tray icons.
     let offset = offset.unwrap_or(max - 320.0).clamp(0.0, max.max(0.0));
     let x = mx + (offset * scale).round() as i32;
-    let extra = ((popup * scale).round() as i32).min(mh - height).max(0);
+    let extra = ((popup * scale).round() as i32)
+        .min(if below { mh - height } else { y - my })
+        .max(0);
     let top_edge = if below { y } else { y - extra };
     Some(Strip {
         position: PhysicalPosition::new(x, top_edge),
@@ -1339,9 +1359,16 @@ fn main() {
             quit
         ])
         .setup(|app| setup(app.handle()))
-        .run(tauri::generate_context!())
+        .build(tauri::generate_context!())
         .unwrap_or_else(|error| {
             eprintln!("Pulso failed to start: {error}");
             std::process::exit(1);
+        })
+        .run(|_app, _event| {
+            // Clicking the Dock icon brings the hidden window back.
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Reopen { .. } = _event {
+                show_window(_app);
+            }
         });
 }

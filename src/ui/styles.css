@@ -350,7 +350,7 @@ dialog::backdrop { background: #0c0c16bd; }
 
 /* Setup assistant: title and footer stay put, the middle scrolls. */
 #setup[open] { display: flex; flex-direction: column; overflow: hidden; }
-#setup .dialog-content { flex: 1; min-height: 0; overflow: auto; scrollbar-width: thin; }
+#setup .dialog-content { flex: 1 1 auto; min-height: 0; overflow: auto; scrollbar-width: thin; }
 .setup-lead { color: #dbdaea; font-size: 12px; line-height: 18px; margin-top: 10px; }
 .setup-searching { display: flex; align-items: center; gap: 8px; margin: 18px 0 8px; color: var(--accent); font-size: 12px; }
 .setup-searching .icon { width: 14px; height: 14px; animation: spin .8s linear infinite; }

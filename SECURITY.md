@@ -19,7 +19,7 @@ Use GitHub's private reporting:
 1. Open the repository's [**Security**](https://github.com/tiagomaker/pulso/security) tab.
 2. Click [**Report a vulnerability**](https://github.com/tiagomaker/pulso/security/advisories/new).
 3. Describe the problem. Include:
-   - the Pulso version and the system (Windows, Linux or WSL);
+   - the Pulso version and the system (Windows, macOS, Linux or WSL);
    - the steps to reproduce;
    - the impact: what someone could do by exploiting the flaw;
    - a suggested fix, if you have one.

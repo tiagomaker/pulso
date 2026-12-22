@@ -23,8 +23,8 @@ Thanks for your interest in Pulso. This guide explains how to report problems, s
 
 1. Search the [issues](https://github.com/tiagomaker/pulso/issues?q=is%3Aissue) to see whether someone has already reported the same problem. If so, leave a 👍 or add new information.
 2. Open an issue with the **Report a problem** template and fill in:
-   - the Pulso version (on Windows: right-click `Pulso.exe` → Properties → Details; on Linux: the AppImage name or `apt show pulso`);
-   - the system (Windows 10/11 or your Linux distribution) and, if it applies, the WSL distro;
+   - the Pulso version (on Windows: right-click `Pulso.exe` → Properties → Details; on Linux: the AppImage name or `apt show pulso`; on macOS: **Pulso → About Pulso**);
+   - the system (Windows 10/11, macOS or your Linux distribution) and, if it applies, the WSL distro;
    - which agents you use and where they are installed;
    - the steps to reproduce, what you expected and what happened.
 
@@ -48,7 +48,7 @@ Large changes, such as a new agent, a new window mode or a new integration, must
 2. **Set up the environment** following [docs/BUILD.md](docs/BUILD.md). The first step is always to build the bridge:
 
    ```bash
-   npm run bridge -- linux-x64 win32-x64
+   npm run bridge -- linux-x64 win32-x64   # on a Mac: npm run bridge
    ```
 
 3. **Make the change.** Keep the pull request small and focused on a single subject.
@@ -132,5 +132,5 @@ Only the maintainer does this step:
 1. Update the version in the three files above and move the `[Unreleased]` entries to a new section in `CHANGELOG.md`.
 2. Merge these changes into `main`.
 3. Create and push the tag: `git tag v0.2.1 && git push origin v0.2.1`.
-4. The [Release](.github/workflows/release.yml) workflow checks that the tag, the three versions and `CHANGELOG.md` match. Then it builds `Pulso.exe` on Windows and the AppImage and `.deb` on Linux, opens `Pulso.exe` to see that it starts, generates `SHA256SUMS.txt` and the attestations, and creates the release as a **draft**.
+4. The [Release](.github/workflows/release.yml) workflow checks that the tag, the three versions and `CHANGELOG.md` match. Then it builds `Pulso.exe` on Windows, the AppImage and `.deb` on Linux and the `.dmg` on macOS, opens the Windows and macOS apps to see that they start, generates `SHA256SUMS.txt` and the attestations, and creates the release as a **draft**.
 5. The maintainer reviews the draft and clicks **Publish release**.
