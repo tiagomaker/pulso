@@ -10,6 +10,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 - **Claude Code compaction:** when the conversation was compacted in the middle of a turn, the session's time went back to "now" and its last message disappeared. The turn now keeps both. Compacting a finished session, or running a shell command with `!`, no longer leaves it marked as working with no answer on the way.
 
+### Security
+
+- Updated `serde_json` to 1.0.157. Before it, a crafted line in a session file could overflow the stack and close Pulso ([RUSTSEC-2026-0650](https://rustsec.org/advisories/RUSTSEC-2026-0650.html)).
+
 ## [0.5.0] - 2026-12-21
 
 ### Added
