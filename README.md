@@ -12,6 +12,7 @@ It shows how much you have used today, how much of your quota is left and which 
 [![MIT license](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Windows 10/11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6)
 ![Linux x64](https://img.shields.io/badge/Linux-x64-FCC624)
+![macOS 11+](https://img.shields.io/badge/macOS-11%2B-000000)
 ![Tauri 2](https://img.shields.io/badge/Tauri-2-24C8DB)
 
 [Download](#download-and-run) · [How it works](#how-pulso-finds-your-data) · [Privacy](docs/PRIVACY.md) · [Architecture](docs/ARCHITECTURE.md) · [Build](docs/BUILD.md) · [Contribute](CONTRIBUTING.md)
@@ -69,6 +70,7 @@ Download the file for your platform from the [releases page](https://github.com/
 | --- | --- | --- |
 | Windows 10/11 x64 | `Pulso.exe` (about 14 MB) | Double-click it. It uses WebView2, which already comes with Windows. |
 | Linux x64, any distro | `Pulso_<version>_amd64.AppImage` | `chmod +x Pulso_*.AppImage` and open the file. WebKitGTK is bundled inside it. |
+| macOS 11 or later, Apple silicon and Intel | `Pulso_<version>_universal.dmg` | Open it, drag **Pulso** to **Applications** and see the note below for the first launch. |
 | Debian and Ubuntu | `Pulso_<version>_amd64.deb` | `sudo apt install ./Pulso_<version>_amd64.deb`. Adds Pulso to the applications menu and uses the system's `libwebkit2gtk-4.1-0`. |
 
 > [!NOTE]
@@ -79,6 +81,9 @@ Download the file for your platform from the [releases page](https://github.com/
 > ```
 >
 > The executables are built by GitHub Actions and have a provenance attestation. See [how to verify an executable](SECURITY.md#how-to-verify-an-executable).
+
+> [!NOTE]
+> **First launch on macOS.** The app is not notarized by Apple yet, so macOS blocks it the first time. Try to open it once, then go to **System Settings → Privacy & Security** and click **Open Anyway**. To check that the file is the one published here, compare `shasum -a 256 Pulso_*.dmg` with `SHA256SUMS.txt` on the releases page.
 
 > [!TIP]
 > **Tray on GNOME.** On Linux, the tray and the window position depend on the desktop environment. On GNOME, the tray icon only appears with the [AppIndicator](https://extensions.gnome.org/extension/615/appindicator-support/) extension.
@@ -145,6 +150,7 @@ Pulso becomes a strip the height of the taskbar, on top of it:
 - drag the strip sideways to change its position, which is saved;
 - the strip **does not take focus** and does not appear in the taskbar, so it does not get in the way of what you are using;
 - on Windows, it **disappears while a game, video or presentation fills the whole screen** of its monitor and comes back when the app leaves full screen;
+- on macOS, it floats just above the Dock instead of covering it;
 - the expand button or a double-click returns to the normal window. The tray also turns the mode on and off;
 - if Pulso opens at login, the strip stays visible.
 
@@ -169,8 +175,9 @@ The preferences footer has **View demo**, which fills the panel with sample data
 
 - **Windows**: writes the `Pulso` value to `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`;
 - **Linux**: creates `~/.config/autostart/pulso.desktop` (or inside `$XDG_CONFIG_HOME`), pointing to the AppImage when Pulso runs from it.
+- **macOS**: creates `~/Library/LaunchAgents/io.pulsodesktop.app.plist`. Move Pulso to **Applications** before turning it on.
 
-If you move `Pulso.exe` or the AppImage somewhere else, turn the option off and on again to update the path.
+If you move `Pulso.exe`, `Pulso.app` or the AppImage somewhere else, turn the option off and on again to update the path.
 
 <br clear="right">
 
@@ -307,7 +314,7 @@ It should not. It reads only the new part of each file, at most 180 recent files
 <details>
 <summary><strong>Is there a macOS version?</strong></summary>
 
-There is no macOS package yet. The code avoids depending on a specific platform, and contributions toward this are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
+Yes, since version 0.5.0: a universal `.dmg` for Apple silicon and Intel, on macOS 11 or later. Closing or minimizing the window hides it; click the menu bar icon or the Dock icon to bring it back. The app is not notarized by Apple yet, so the first launch needs [one extra step](#download-and-run).
 </details>
 
 ## Development
@@ -331,6 +338,7 @@ npm start                               # opens in development mode (cargo tauri
 npm test                                # cargo test --workspace
 npm run dist:linux                      # .deb and AppImage in target/release/bundle/
 npm run dist:win                        # dist/Pulso.exe, built from Linux or WSL
+npm run dist:mac                        # universal .dmg, built on a Mac
 ```
 
 Before opening a pull request, read the [contributing guide](CONTRIBUTING.md).

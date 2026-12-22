@@ -1,4 +1,5 @@
-//! Starting Pulso at login: a `Run` registry value on Windows, an XDG autostart entry on Linux.
+//! Starting Pulso at login: a `Run` registry value on Windows, a LaunchAgent on macOS,
+//! an XDG autostart entry on Linux.
 
 /// The program the system should launch: the AppImage itself when running from one.
 fn program() -> Result<std::path::PathBuf, String> {
@@ -46,7 +47,103 @@ mod system {
     }
 }
 
-#[cfg(not(windows))]
+#[cfg(target_os = "macos")]
+mod system {
+    use std::path::{Path, PathBuf};
+
+    const LABEL: &str = "io.pulsodesktop.app";
+
+    fn agent() -> PathBuf {
+        pulso_core::sources::home_dir()
+            .join("Library/LaunchAgents")
+            .join(format!("{LABEL}.plist"))
+    }
+
+    fn escape(text: &str) -> String {
+        text.replace('&', "&amp;")
+            .replace('<', "&lt;")
+            .replace('>', "&gt;")
+    }
+
+    fn plist(program: &str) -> String {
+        format!(
+            r#"<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>{LABEL}</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>{}</string>
+        <string>{}</string>
+    </array>
+    <key>RunAtLoad</key>
+    <true/>
+</dict>
+</plist>
+"#,
+            escape(program),
+            crate::AUTOSTART_ARG,
+        )
+    }
+
+    /// The disk image and the read-only copy macOS runs downloaded apps from are gone at the next login.
+    fn temporary(program: &Path) -> bool {
+        program.starts_with("/Volumes") || program.to_string_lossy().contains("/AppTranslocation/")
+    }
+
+    pub fn enabled() -> bool {
+        agent().is_file()
+    }
+
+    pub fn set(on: bool) -> Result<(), String> {
+        let file = agent();
+        if !on {
+            return match std::fs::remove_file(&file) {
+                Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
+                    Err(error.to_string())
+                }
+                _ => Ok(()),
+            };
+        }
+        let program = super::program()?;
+        if temporary(&program) {
+            return Err("move Pulso to the Applications folder first".into());
+        }
+        let text = plist(&program.to_string_lossy());
+        if std::fs::read_to_string(&file).is_ok_and(|current| current == text) {
+            return Ok(());
+        }
+        if let Some(folder) = file.parent() {
+            std::fs::create_dir_all(folder).map_err(|error| error.to_string())?;
+        }
+        std::fs::write(&file, text).map_err(|error| error.to_string())
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use std::path::Path;
+
+        #[test]
+        fn escapes_the_program_path() {
+            let text = super::plist("/Apps/A & <B>/pulso");
+            assert!(text.contains("<string>/Apps/A &amp; &lt;B&gt;/pulso</string>"));
+            assert!(text.contains("<string>--autostart</string>"));
+        }
+
+        #[test]
+        fn refuses_temporary_locations() {
+            let app = "Pulso.app/Contents/MacOS/pulso";
+            let translocated = format!("/private/var/folders/x/AppTranslocation/y/d/{app}");
+            assert!(super::temporary(Path::new(&translocated)));
+            assert!(super::temporary(&Path::new("/Volumes/Pulso").join(app)));
+            assert!(!super::temporary(&Path::new("/Applications").join(app)));
+        }
+    }
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
 mod system {
     use std::path::PathBuf;
 

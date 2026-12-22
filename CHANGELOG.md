@@ -6,6 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-21
+
+### Added
+
+- **Pulso for macOS**: a universal `.dmg` for Apple silicon and Intel, on macOS 11 or later. It has the menu bar icon, start at login, the integrations with Claude Code and Codex, and a floating strip above the Dock in place of taskbar mode. The app is not notarized by Apple yet, so the first launch has to be allowed in **System Settings → Privacy & Security**.
+
 ### Fixed
 
 - **Discreet mode:** the card now changes every 6 seconds even while an agent is working. Each update of the numbers used to restart the count, so the carousel stayed on the same card until the agents went quiet.
@@ -59,7 +65,8 @@ First public release.
 - **Hide projects**, which hides folder names and message excerpts.
 - **Portable** packages: `Pulso.exe` (Windows 10/11), AppImage and `.deb` (Linux x64).
 
-[Unreleased]: https://github.com/tiagomaker/pulso/compare/v0.4.1...HEAD
+[Unreleased]: https://github.com/tiagomaker/pulso/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/tiagomaker/pulso/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/tiagomaker/pulso/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/tiagomaker/pulso/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/tiagomaker/pulso/compare/v0.2.0...v0.3.0

@@ -11,6 +11,7 @@ This guide goes from cloning the repository to `Pulso.exe`, the AppImage and the
 - [3. Tests and checks](#3-tests-and-checks)
 - [4. Build Pulso.exe (Windows)](#4-build-pulsoexe-windows)
 - [5. Build the AppImage and .deb (Linux)](#5-build-the-appimage-and-deb-linux)
+- [Build the .dmg (macOS)](#build-the-dmg-macos)
 - [6. Documentation screenshots](#6-documentation-screenshots)
 - [Official executables](#official-executables)
 - [Common problems](#common-problems)
@@ -26,7 +27,7 @@ This guide goes from cloning the repository to `Pulso.exe`, the AppImage and the
 | Scripts | Node and Bash | `scripts/` | Bridge build, packaging and screenshots |
 
 > [!IMPORTANT]
-> The executable embeds the Linux bridge and, on Windows, the Windows one too. That way it can install integrations both on Windows and inside WSL. So **compile the bridge before any `cargo build`, `cargo test` or `cargo clippy`**. Without it, the `src-tauri` build fails with `couldn't read .../pulso-bridge`.
+> The executable embeds the Linux bridge and, on Windows, the Windows one too. On macOS it embeds only the macOS one. That way it can install integrations both on Windows and inside WSL. So **compile the bridge before any `cargo build`, `cargo test` or `cargo clippy`**. Without it, the `src-tauri` build fails with `couldn't read .../pulso-bridge`.
 
 ## Requirements
 
@@ -51,6 +52,10 @@ For other distributions, see the [Tauri prerequisites](https://v2.tauri.app/star
 - [Microsoft C++ Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) with the "Desktop development with C++" workload.
 - WebView2: already included with Windows 10 (updated) and Windows 11.
 
+### macOS
+
+- Xcode command line tools: `xcode-select --install`.
+
 ### To build the .exe from Linux/WSL (optional)
 
 ```bash
@@ -72,6 +77,8 @@ The executables go to these paths:
 | Target | Output |
 | --- | --- |
 | `linux-x64` | `.build/linux-x64/pulso-bridge` |
+| `darwin-arm64` | `.build/darwin-arm64/pulso-bridge` |
+| `darwin-x64` | `.build/darwin-x64/pulso-bridge` |
 | `win32-x64` | `.build/win32-x64/pulso-bridge.exe` |
 
 The build uses `CGO_ENABLED=0`, `-trimpath` and `-ldflags="-s -w"`. The result is a static binary, with no paths from your machine and no debug symbols. The bridge uses only the Go standard library.
@@ -91,6 +98,7 @@ The development app uses **the same preferences** as the installed app: the `io.
 
 - Windows: `%APPDATA%\io.pulsodesktop.app\settings.json`
 - Linux: `~/.config/io.pulsodesktop.app/settings.json`
+- macOS: `~/Library/Application Support/io.pulsodesktop.app/settings.json`
 
 ## 3. Tests and checks
 
@@ -164,6 +172,21 @@ The `scripts/build-linux.sh` script fixes a known flaw in Tauri's packaging. The
 
 If the development libraries are not installed on the system but in a local prefix instead, the script accepts a `.build/linux-deps/env.sh` with `PKG_CONFIG`, `PKG_CONFIG_PATH` and `LD_LIBRARY_PATH`. In that case it also creates a `pkgconf` *shim*, so that `linuxdeploy` finds the GTK libraries in `/usr`. If you installed the packages with `apt`, you need none of this.
 
+## Build the .dmg (macOS)
+
+On a Mac:
+
+```bash
+npm run dist:mac
+# result: target/universal-apple-darwin/release/bundle/dmg/Pulso_<version>_universal.dmg
+```
+
+The `scripts/build-macos.sh` script adds the two Rust targets, compiles both macOS bridges and runs `cargo tauri build --target universal-apple-darwin`. Each half of the universal binary embeds the bridge of its own architecture.
+
+The app gets an *ad-hoc* signature, which is enough for it to run but not for Gatekeeper to trust a downloaded copy. Notarization needs a paid Apple Developer account.
+
+For development on a Mac, build only the bridge of your machine: `npm run bridge`.
+
 ## 6. Documentation screenshots
 
 The images in `docs/screenshots/` are generated with **fictitious data**. The interface runs in a headless Chromium with a simulated API, so no real log is read.
@@ -189,6 +212,7 @@ The files on the [releases page](https://github.com/tiagomaker/pulso/releases) a
 | --- | --- | --- |
 | `Pulso.exe` | `windows-2022` | `cargo build --release --locked --target x86_64-pc-windows-msvc -p pulso --features custom-protocol` (native build, without `cargo-xwin`) |
 | AppImage and `.deb` | `ubuntu-22.04` | `scripts/build-linux.sh` |
+| `.dmg` | `macos-15` | `scripts/build-macos.sh`, then opened on an Apple silicon and on an Intel runner |
 
 Linux uses Ubuntu 22.04 on purpose. A binary only runs on distros with a glibc equal to or newer than the one where it was compiled, and the one in 22.04 (2.35) is older than the one in current releases.
 
@@ -200,7 +224,7 @@ To test packaging without creating a release, run the workflow by hand under **A
 
 | Symptom | Cause | Solution |
 | --- | --- | --- |
-| `couldn't read .../.build/linux-x64/pulso-bridge` | The bridge was not compiled | `npm run bridge -- linux-x64 win32-x64` |
+| `couldn't read .../.build/linux-x64/pulso-bridge` | The bridge was not compiled | `npm run bridge -- linux-x64 win32-x64` (on a Mac, `npm run bridge`) |
 | `go: command not found` | Go is not on the `PATH` | Install Go 1.22+ or adjust the `PATH` |
 | `Package webkit2gtk-4.1 was not found` | Development libraries are missing | Install the packages in the [Linux](#linux-debianubuntu) section |
 | `llvm-rc not found` when building the `.exe` on Linux | The resource compiler is missing | Install `llvm` or llvm-mingw |

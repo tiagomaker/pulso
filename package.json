@@ -1,7 +1,7 @@
 {
   "name": "pulso-desktop",
   "productName": "Pulso",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "private": true,
   "description": "Desktop monitor for Claude Code, Codex and Gemini CLI tokens, quotas and sessions",
   "author": "tiagomaker",
@@ -19,6 +19,7 @@
     "test": "cargo test --workspace",
     "bridge": "node scripts/build-bridge.cjs",
     "dist:linux": "bash scripts/build-linux.sh",
+    "dist:mac": "bash scripts/build-macos.sh",
     "dist:win": "bash scripts/build-windows.sh"
   },
   "engines": {
