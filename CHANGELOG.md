@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-22
+
 ### Fixed
 
 - **Claude Code compaction:** when the conversation was compacted in the middle of a turn, the session's time went back to "now" and its last message disappeared. The turn now keeps both. Compacting a finished session, or running a shell command with `!`, no longer leaves it marked as working with no answer on the way.
@@ -73,7 +75,8 @@ First public release.
 - **Hide projects**, which hides folder names and message excerpts.
 - **Portable** packages: `Pulso.exe` (Windows 10/11), AppImage and `.deb` (Linux x64).
 
-[Unreleased]: https://github.com/tiagomaker/pulso/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/tiagomaker/pulso/compare/v0.5.1...HEAD
+[0.5.1]: https://github.com/tiagomaker/pulso/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/tiagomaker/pulso/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/tiagomaker/pulso/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/tiagomaker/pulso/compare/v0.3.0...v0.4.0
