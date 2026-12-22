@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Fixed
+
+- **Claude Code compaction:** when the conversation was compacted in the middle of a turn, the session's time went back to "now" and its last message disappeared. The turn now keeps both. Compacting a finished session, or running a shell command with `!`, no longer leaves it marked as working with no answer on the way.
+
 ## [0.5.0] - 2026-12-21
 
 ### Added

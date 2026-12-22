@@ -224,6 +224,82 @@ fn codex_permission_request_until_new_tool_activity() {
     assert_eq!(kinds, vec!["working"]);
 }
 
+fn prompt(at: i64, text: &str) -> Value {
+    claude(
+        at,
+        "user",
+        json!({ "message": { "role": "user", "content": text } }),
+    )
+}
+
+fn compact_summary(at: i64) -> Value {
+    let mut record = prompt(
+        at,
+        "This session is being continued from a previous conversation that ran out of context.",
+    );
+    record["isCompactSummary"] = json!(true);
+    record["isVisibleInTranscriptOnly"] = json!(true);
+    record
+}
+
+#[test]
+fn claude_compaction_keeps_the_running_turn() {
+    let mut f = fixture();
+    let now = now();
+    let started = now - 40 * 60_000;
+    write_at(
+        &f.claude_log,
+        lines(&[
+            prompt(started, "Migrate the database"),
+            claude(
+                now - 60_000,
+                "assistant",
+                json!({ "uuid": "step", "message": { "id": "step", "content": [{ "type": "text", "text": "Running the migration" }] } }),
+            ),
+            compact_summary(now - 10_000),
+        ]),
+        now,
+    );
+    let snapshot = f.monitor.collect(now, false);
+    let rows: Vec<_> = snapshot
+        .rows
+        .iter()
+        .map(|r| (r.kind, r.at, r.message.as_str()))
+        .collect();
+    assert_eq!(rows, vec![("working", started, "Running the migration")]);
+}
+
+#[test]
+fn claude_compaction_and_shell_commands_do_not_start_a_turn() {
+    let now = now();
+    for record in [
+        compact_summary(now - 10_000),
+        prompt(now - 10_000, "<bash-input>git status</bash-input>"),
+        prompt(
+            now - 10_000,
+            "<bash-stdout>clean</bash-stdout><bash-stderr></bash-stderr>",
+        ),
+    ] {
+        let mut f = fixture();
+        write_at(
+            &f.claude_log,
+            lines(&[
+                prompt(now - 60_000, "Write the report"),
+                claude(
+                    now - 30_000,
+                    "assistant",
+                    json!({ "uuid": "end", "message": { "id": "end", "content": [{ "type": "text", "text": "Report ready." }], "stop_reason": "end_turn" } }),
+                ),
+                record.clone(),
+            ]),
+            now,
+        );
+        let snapshot = f.monitor.collect(now, false);
+        let kinds: Vec<_> = snapshot.rows.iter().map(|r| r.kind).collect();
+        assert_eq!(kinds, vec!["done"], "{record}");
+    }
+}
+
 #[test]
 fn claude_model_comes_from_the_newest_main_session() {
     let mut f = fixture();
