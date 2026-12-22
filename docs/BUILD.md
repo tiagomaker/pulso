@@ -27,7 +27,7 @@ This guide goes from cloning the repository to `Pulso.exe`, the AppImage and the
 | Scripts | Node and Bash | `scripts/` | Bridge build, packaging and screenshots |
 
 > [!IMPORTANT]
-> The executable embeds the Linux bridge and, on Windows, the Windows one too. On macOS it embeds only the macOS one. That way it can install integrations both on Windows and inside WSL. So **compile the bridge before any `cargo build`, `cargo test` or `cargo clippy`**. Without it, the `src-tauri` build fails with `couldn't read .../pulso-bridge`.
+> The executable embeds the Linux bridge and, on Windows, the Windows one too. That way it can install integrations both on Windows and inside WSL. On macOS it embeds only the macOS one. So **compile the bridge before any `cargo build`, `cargo test` or `cargo clippy`**. Without it, the `src-tauri` build fails with `couldn't read .../pulso-bridge`.
 
 ## Requirements
 
