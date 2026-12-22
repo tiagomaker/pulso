@@ -612,9 +612,11 @@ impl Session {
             self.set_model(get(message, "model"), at);
         }
 
+        // The summary Claude Code writes after compacting has the shape of a prompt, but nobody asked for anything.
         if record_type == "user"
             && get(message, "role").as_str() == Some("user")
             && !truthy(get(record, "isMeta"))
+            && !truthy(get(record, "isCompactSummary"))
         {
             let content = get(message, "content");
             let blocks: &[Value] = content.as_array().map_or(&[], Vec::as_slice);
@@ -649,7 +651,7 @@ impl Session {
                     .any(|block| get(block, "type").as_str() == Some("image")))
                 && !regex(
                     &INTERNAL,
-                    r"^<(local-command|command-(name|message)|task-notification|system-reminder)",
+                    r"^<(local-command|command-(name|message)|bash-(input|stdout|stderr)|task-notification|system-reminder)",
                 )
                 .is_match(&text)
             {
